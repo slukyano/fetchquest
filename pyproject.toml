@@ -1,0 +1,31 @@
+[project]
+name = "fetchquest"
+version = "0.1.0"
+description = "Resilient web fetcher with fallback chain: simple request → UA spoofing → Playwright → Google cache"
+readme = "README.md"
+authors = [
+    { name = "Stanislav Lukyanov", email = "stanlukyanov@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.28",
+    "click>=8.1",
+    "playwright>=1.49",
+]
+
+[project.scripts]
+fetchquest = "fetchquest.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.9",
+    "pytest-asyncio>=0.25",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[build-system]
+requires = ["uv_build>=0.10.12,<0.11.0"]
+build-backend = "uv_build"
