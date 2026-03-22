@@ -28,6 +28,16 @@ uv run fetchquest <URL>   # run CLI
 uv run ruff check .       # lint
 ```
 
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/) format: `<type>(<optional scope>): <subject>`
+
+Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `style`
+
+- Scopes match top-level directories or logical components; omit for cross-cutting changes
+- No Claude attribution unless Claude helped write code in that commit
+- If Claude helped, add: `Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>`
+
 ## Key conventions
 
 - Async throughout — strategies are `async def(url) -> FetchResult`
