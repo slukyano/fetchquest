@@ -62,6 +62,22 @@ result = await fetch(url, chain=[simple_request, playwright_request])
 
 Each strategy returns a `FetchResult` on success or raises on failure. The chain orchestrator collects all errors and returns a `FetchError` if every strategy fails.
 
+## MCP server
+
+FetchQuest can run as an [MCP](https://modelcontextprotocol.io/) server, letting Claude Code (or any MCP client) fetch web pages as a tool.
+
+```bash
+uv run fetchquest-mcp   # starts stdio server
+```
+
+### Claude Code setup
+
+```bash
+claude mcp add fetchquest -- uv --directory /path/to/fetchquest run fetchquest-mcp
+```
+
+The server exposes a single `fetch_url` tool that accepts a URL and returns the page content along with which strategy succeeded and the HTTP status code.
+
 ## Development
 
 ```bash

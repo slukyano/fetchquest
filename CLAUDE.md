@@ -11,8 +11,10 @@ src/fetchquest/
   strategies.py    # individual fetch strategies
   fetchers.py      # chain orchestrator
   cli.py           # click CLI
+  mcp_server.py    # MCP server for Claude Code integration
 tests/
   test_fetchers.py # chain logic tests (mock strategies, no network)
+  test_mcp_server.py # MCP tool tests (mock fetch, no network)
 ```
 
 ## Build & dev
@@ -26,6 +28,15 @@ uv sync --all-groups      # install all deps
 uv run pytest -v          # run tests
 uv run fetchquest <URL>   # run CLI
 uv run ruff check .       # lint
+uv run fetchquest-mcp     # run MCP server (stdio)
+```
+
+## MCP integration
+
+The MCP server exposes a `fetch_url` tool over stdio. To use with Claude Code:
+
+```bash
+claude mcp add fetchquest -- uv --directory /path/to/fetchquest run fetchquest-mcp
 ```
 
 ## Commits

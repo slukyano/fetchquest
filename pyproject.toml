@@ -11,10 +11,12 @@ dependencies = [
     "httpx>=0.28",
     "click>=8.1",
     "playwright>=1.49",
+    "mcp>=1.6.0",
 ]
 
 [project.scripts]
 fetchquest = "fetchquest.cli:main"
+fetchquest-mcp = "fetchquest.mcp_server:main"
 
 [dependency-groups]
 dev = [
