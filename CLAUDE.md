@@ -49,6 +49,10 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `style`
 - No Claude attribution unless Claude helped write code in that commit
 - If Claude helped, add: `Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>`
 
+## Scratchpad
+
+When you need to run exploratory/throwaway scripts, create files under `.scratchpad/claude/` and run them with `uv run python .scratchpad/claude/<script>.py`. Do NOT inline large scripts as bash -c parameters.
+
 ## Key conventions
 
 - Async throughout — strategies are `async def(url) -> FetchResult`

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from typing import Callable, Awaitable
 
@@ -26,6 +27,18 @@ DEFAULT_CHAIN: Sequence[Strategy] = [
 ]
 
 
+_RENDERED_SKIP = frozenset({"playwright", "google_cache"})
+_MIN_VISIBLE_TEXT = 50
+
+
+def _looks_rendered(body: str) -> bool:
+    """Return False if the HTML body looks like an unrendered JS shell."""
+    stripped = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", body, flags=re.DOTALL | re.IGNORECASE)
+    stripped = re.sub(r"<[^>]+>", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    return len(stripped) >= _MIN_VISIBLE_TEXT
+
+
 async def fetch(
     url: str,
     *,
@@ -38,6 +51,10 @@ async def fetch(
         name = strategy.__name__
         try:
             result = await strategy(url)
+            if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.body):
+                log.warning("[%s] looks like unrendered JS shell, continuing", name)
+                errors.append((name, RuntimeError("unrendered JS shell")))
+                continue
             log.info("[%s] success (status %d)", name, result.status_code)
             return result
         except Exception as exc:

@@ -22,3 +22,12 @@ HARD_URLS: list[tuple[str, str]] = [
         "zillow",
     ),
 ]
+
+# URLs that return 200 OK but are JS shells — need Playwright to render
+JS_SHELL_URLS: list[tuple[str, str]] = [
+    # Workday — returns empty HTML with only config JS, no content
+    (
+        "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite",
+        "nvidia",
+    ),
+]

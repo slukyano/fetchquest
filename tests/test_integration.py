@@ -18,7 +18,7 @@ from fetchquest.fetchers import fetch
 from fetchquest.result import FetchResult
 from fetchquest.strategies import simple_request
 
-from .hard_urls import HARD_URLS
+from .hard_urls import HARD_URLS, JS_SHELL_URLS
 
 pytestmark = pytest.mark.network
 
@@ -39,3 +39,14 @@ async def test_simple_request_fails_for_hard_url(url: str, _expected: str):
     """Verify these URLs actually reject a plain httpx GET (validating our test list)."""
     with pytest.raises(Exception):
         await simple_request(url)
+
+
+@pytest.mark.parametrize("url,expected_substr", JS_SHELL_URLS, ids=[u for u, _ in JS_SHELL_URLS])
+async def test_js_shell_detected_and_playwright_used(url: str, expected_substr: str):
+    """Chain should detect the JS shell and escalate to Playwright."""
+    result = await fetch(url)
+    assert isinstance(result, FetchResult), f"all strategies failed: {result.summary()}"
+    assert result.strategy == "playwright", f"expected playwright, got {result.strategy}"
+    assert expected_substr.lower() in result.body.lower(), (
+        f"expected '{expected_substr}' in body"
+    )
