@@ -1,0 +1,41 @@
+"""Integration tests — hit real URLs that require fallback strategies.
+
+These tests make real network calls and are SLOW.  They are skipped by
+default; run them explicitly with:
+
+    uv run pytest -m network -v
+
+or:
+
+    uv run pytest tests/test_integration.py -v
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from fetchquest.fetchers import fetch
+from fetchquest.result import FetchResult
+from fetchquest.strategies import simple_request
+
+from .hard_urls import HARD_URLS
+
+pytestmark = pytest.mark.network
+
+
+@pytest.mark.parametrize("url,expected_substr", HARD_URLS, ids=[u for u, _ in HARD_URLS])
+async def test_hard_url_fetched_successfully(url: str, expected_substr: str):
+    """The full chain should return 200 with real content."""
+    result = await fetch(url)
+    assert isinstance(result, FetchResult), f"all strategies failed: {result.summary()}"
+    assert result.ok, f"got status {result.status_code}"
+    assert expected_substr.lower() in result.body.lower(), (
+        f"expected '{expected_substr}' in body (strategy: {result.strategy})"
+    )
+
+
+@pytest.mark.parametrize("url,_expected", HARD_URLS, ids=[u for u, _ in HARD_URLS])
+async def test_simple_request_fails_for_hard_url(url: str, _expected: str):
+    """Verify these URLs actually reject a plain httpx GET (validating our test list)."""
+    with pytest.raises(Exception):
+        await simple_request(url)

@@ -1,0 +1,24 @@
+"""URLs that resist naive HTTP fetching (403 / bot-block / JS-only).
+
+Each entry is (url, expected_substring_in_body) — the substring is a
+lightweight smoke-check that we got real content, not a block page.
+
+Maintained manually; if a site changes its blocking behaviour the
+corresponding entry should be updated or removed.
+"""
+
+HARD_URLS: list[tuple[str, str]] = [
+    # UA-spoof wins — blocks plain httpx, passes with browser-like headers
+    (
+        "https://www.reuters.com/technology/",
+        "reuters",
+    ),
+    (
+        "https://scholar.google.com/scholar?q=large+language+models",
+        "scholar",
+    ),
+    (
+        "https://www.zillow.com/homes/for_sale/",
+        "zillow",
+    ),
+]
