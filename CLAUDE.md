@@ -10,10 +10,12 @@ src/fetchquest/
   result.py        # FetchResult / FetchError dataclasses
   strategies.py    # individual fetch strategies
   fetchers.py      # chain orchestrator
+  fetchlog.py      # JSONL fetch-attempt logging (~/.local/fetchquest/fetch.log)
   cli.py           # click CLI
   mcp_server.py    # MCP server for Claude Code integration
 tests/
   test_fetchers.py # chain logic tests (mock strategies, no network)
+  test_fetchlog.py # fetch log tests (tmp dir, no network)
   test_mcp_server.py # MCP tool tests (mock fetch, no network)
 ```
 
@@ -36,6 +38,10 @@ uv run fetchquest-mcp     # run MCP server (stdio)
 The MCP server exposes a `fetch_url` tool over stdio. To use with Claude Code:
 
 ```bash
+# from GitHub (any machine)
+claude mcp add fetchquest -- uvx --from git+https://github.com/slukyano/fetchquest fetchquest-mcp
+
+# from source checkout
 claude mcp add fetchquest -- uv --directory /path/to/fetchquest run fetchquest-mcp
 ```
 

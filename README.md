@@ -8,14 +8,32 @@ Resilient web fetcher with a fallback chain. When one method fails, it automatic
 
 Requires Python 3.14+.
 
+### Run anywhere with uvx (no install)
+
+```bash
+uvx --from git+https://github.com/slukyano/fetchquest fetchquest https://example.com
+```
+
+For the Playwright strategy, install Chromium once per machine:
+
+```bash
+uvx playwright install chromium
+```
+
+### From source
+
 ```bash
 uv sync --all-groups
-uv run playwright install chromium  # needed for the Playwright strategy
+uv run playwright install chromium
 ```
 
 ## CLI usage
 
 ```bash
+# with uvx
+uvx --from git+https://github.com/slukyano/fetchquest fetchquest https://example.com
+
+# from source
 uv run fetchquest https://example.com
 ```
 
@@ -73,10 +91,28 @@ uv run fetchquest-mcp   # starts stdio server
 ### Claude Code setup
 
 ```bash
+# from GitHub (works on any machine)
+claude mcp add fetchquest -- uvx --from git+https://github.com/slukyano/fetchquest fetchquest-mcp
+
+# from source checkout
 claude mcp add fetchquest -- uv --directory /path/to/fetchquest run fetchquest-mcp
 ```
 
 The server exposes a single `fetch_url` tool that accepts a URL and returns the page content along with which strategy succeeded and the HTTP status code.
+
+## Fetch log
+
+Every fetch attempt is logged to `~/.local/fetchquest/fetch.log` as JSONL. Each entry records the strategy, its parameters, the URL, outcome, HTTP status, error details, and duration in milliseconds.
+
+```bash
+cat ~/.local/fetchquest/fetch.log | python -m json.tool --no-ensure-ascii
+```
+
+Override the log directory with `FETCHQUEST_LOG_DIR`:
+
+```bash
+FETCHQUEST_LOG_DIR=/tmp/fq-logs fetchquest https://example.com
+```
 
 ## Development
 
