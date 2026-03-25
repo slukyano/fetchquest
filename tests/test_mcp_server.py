@@ -8,19 +8,28 @@ from fetchquest.mcp_server import fetch_url
 from fetchquest.result import FetchError, FetchResult
 
 
-async def test_successful_fetch_returns_body_and_metadata():
+async def test_successful_fetch_saves_file(tmp_path):
     mock_result = FetchResult(
         url="https://example.com",
         status_code=200,
         body="<html>Hello</html>",
         strategy="simple_request",
+        headers={"content-type": "text/html"},
     )
     with patch("fetchquest.mcp_server.fetch", new_callable=AsyncMock, return_value=mock_result):
-        text = await fetch_url("https://example.com")
+        text = await fetch_url("https://example.com", str(tmp_path), "my-page")
 
     assert "Strategy: simple_request" in text
     assert "Status: 200" in text
-    assert "<html>Hello</html>" in text
+    assert "File:" in text
+    assert "my-page-" in text
+    assert ".html" in text
+    # Body should NOT be in the response
+    assert "<html>Hello</html>" not in text
+    # File should exist on disk
+    files = list(tmp_path.iterdir())
+    assert len(files) == 1
+    assert files[0].read_text() == "<html>Hello</html>"
 
 
 async def test_failed_fetch_returns_error_summary():
@@ -29,13 +38,13 @@ async def test_failed_fetch_returns_error_summary():
         errors=[("simple_request", ConnectionError("refused"))],
     )
     with patch("fetchquest.mcp_server.fetch", new_callable=AsyncMock, return_value=mock_error):
-        text = await fetch_url("https://example.com")
+        text = await fetch_url("https://example.com", "/tmp", "x")
 
     assert text.startswith("Error:")
     assert "refused" in text
 
 
-async def test_url_included_in_response():
+async def test_response_includes_url_and_size(tmp_path):
     mock_result = FetchResult(
         url="https://example.com/page",
         status_code=200,
@@ -43,6 +52,7 @@ async def test_url_included_in_response():
         strategy="ua_spoof_request",
     )
     with patch("fetchquest.mcp_server.fetch", new_callable=AsyncMock, return_value=mock_result):
-        text = await fetch_url("https://example.com/page")
+        text = await fetch_url("https://example.com/page", str(tmp_path), "pg")
 
     assert "URL: https://example.com/page" in text
+    assert "Size: 7 bytes" in text

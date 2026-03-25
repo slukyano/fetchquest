@@ -9,6 +9,7 @@ import sys
 import click
 
 from fetchquest.fetchers import fetch
+from fetchquest.output import save_result
 from fetchquest.result import FetchError
 
 
@@ -20,16 +21,43 @@ from fetchquest.result import FetchError
     "--output",
     type=click.Path(),
     default=None,
-    help="Write body to file instead of stdout.",
+    help="Write body to this exact file path.",
+)
+@click.option(
+    "--output-dir",
+    type=click.Path(),
+    default=None,
+    help="Save to an auto-named file in this directory (file mode).",
+)
+@click.option(
+    "--file-prefix",
+    default="",
+    help="Descriptive prefix for the auto-named file (used with --output-dir).",
 )
 @click.option(
     "--headers", is_flag=True, help="Print response headers before the body."
 )
-def main(url: str, verbose: bool, output: str | None, headers: bool) -> None:
+def main(
+    url: str,
+    verbose: bool,
+    output: str | None,
+    output_dir: str | None,
+    file_prefix: str,
+    headers: bool,
+) -> None:
     """Fetch a URL with automatic fallback strategies.
 
     Tries: simple request → UA spoofing → Playwright → Google cache.
+
+    \b
+    Output modes:
+      (default)      Print body to stdout (inline mode).
+      -o FILE        Write body to an exact file path.
+      --output-dir   Save to an auto-named file in a directory (file mode).
     """
+    if output and output_dir:
+        raise click.UsageError("Cannot use both -o/--output and --output-dir.")
+
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
@@ -49,7 +77,10 @@ def main(url: str, verbose: bool, output: str | None, headers: bool) -> None:
         for k, v in result.headers.items():
             click.echo(f"{k}: {v}", err=True)
 
-    if output:
+    if output_dir:
+        path = save_result(result, output_dir=output_dir, file_prefix=file_prefix)
+        click.echo(str(path))
+    elif output:
         with open(output, "w") as f:
             f.write(result.body)
         click.echo(f"Wrote {len(result.body)} bytes to {output}", err=True)
