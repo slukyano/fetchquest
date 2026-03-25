@@ -1,6 +1,6 @@
 # FetchQuest
 
-Resilient web fetcher with a fallback chain: simple httpx → UA spoofing → Playwright → Google cache.
+Resilient web fetcher with a fallback chain: simple httpx → UA spoofing → Playwright. Google cache available as opt-in.
 
 ## Structure
 

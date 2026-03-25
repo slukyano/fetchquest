@@ -8,9 +8,10 @@ import sys
 
 import click
 
-from fetchquest.fetchers import fetch
+from fetchquest.fetchers import fetch, DEFAULT_CHAIN
 from fetchquest.output import save_result
 from fetchquest.result import FetchError
+from fetchquest.strategies import google_cache_request
 
 
 @click.command()
@@ -37,6 +38,9 @@ from fetchquest.result import FetchError
 @click.option(
     "--headers", is_flag=True, help="Print response headers before the body."
 )
+@click.option(
+    "--cache", is_flag=True, help="Include Google cache as a fallback strategy."
+)
 def main(
     url: str,
     verbose: bool,
@@ -44,10 +48,12 @@ def main(
     output_dir: str | None,
     file_prefix: str,
     headers: bool,
+    cache: bool,
 ) -> None:
     """Fetch a URL with automatic fallback strategies.
 
-    Tries: simple request → UA spoofing → Playwright → Google cache.
+    Tries: simple request → UA spoofing → Playwright.
+    Add --cache to also try Google's web cache.
 
     \b
     Output modes:
@@ -63,7 +69,8 @@ def main(
         format="%(levelname)s %(name)s: %(message)s",
     )
 
-    result = asyncio.run(fetch(url))
+    chain = [*DEFAULT_CHAIN, google_cache_request] if cache else DEFAULT_CHAIN
+    result = asyncio.run(fetch(url, chain=chain))
 
     if isinstance(result, FetchError):
         click.echo(result.summary(), err=True)

@@ -24,7 +24,6 @@ DEFAULT_CHAIN: Sequence[Strategy] = [
     simple_request,
     ua_spoof_request,
     playwright_request,
-    google_cache_request,
 ]
 
 

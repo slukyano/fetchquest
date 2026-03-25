@@ -2,7 +2,7 @@
 
 Resilient web fetcher with a fallback chain. When one method fails, it automatically tries the next:
 
-**simple httpx → UA spoofing → Playwright → Google cache**
+**simple httpx → UA spoofing → Playwright** (Google cache available as opt-in)
 
 ## Install
 
@@ -43,7 +43,10 @@ Options:
 |------|-------------|
 | `-v`, `--verbose` | Debug logging, shows which strategy succeeded |
 | `-o`, `--output FILE` | Write body to a file instead of stdout |
+| `--output-dir DIR` | Save to an auto-named file in this directory (file mode) |
+| `--file-prefix PREFIX` | Descriptive prefix for the auto-named file |
 | `--headers` | Print response headers to stderr |
+| `--cache` | Include Google web cache as a fallback strategy |
 
 ## Library usage
 
@@ -76,7 +79,7 @@ result = await fetch(url, chain=[simple_request, playwright_request])
 | 1 | `simple_request` | Plain `httpx` GET with default headers |
 | 2 | `ua_spoof_request` | `httpx` GET with browser-like `User-Agent` and headers |
 | 3 | `playwright_request` | Full headless Chromium via Playwright (waits for network idle) |
-| 4 | `google_cache_request` | Fetches Google's cached version of the page |
+| 4 | `google_cache_request` | Fetches Google's cached version of the page (**opt-in**: `--cache` in CLI, `use_cache` in MCP) |
 
 Each strategy returns a `FetchResult` on success or raises on failure. The chain orchestrator collects all errors and returns a `FetchError` if every strategy fails.
 
