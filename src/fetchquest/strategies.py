@@ -21,6 +21,15 @@ _BROWSER_UA = (
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
+def _with_params(**params):
+    """Attach log-relevant parameters to a strategy function."""
+    def decorator(fn):
+        fn._fetchquest_params = params
+        return fn
+    return decorator
+
+
+@_with_params()
 async def simple_request(url: str) -> FetchResult:
     """Plain httpx GET with default headers."""
     log.info("[simple] fetching %s", url)
@@ -36,6 +45,7 @@ async def simple_request(url: str) -> FetchResult:
         )
 
 
+@_with_params(user_agent=_BROWSER_UA)
 async def ua_spoof_request(url: str) -> FetchResult:
     """httpx GET with browser-like headers to bypass simple bot detection."""
     log.info("[ua_spoof] fetching %s", url)
@@ -62,6 +72,7 @@ async def ua_spoof_request(url: str) -> FetchResult:
         )
 
 
+@_with_params(browser="chromium", headless=True, wait_until="networkidle")
 async def playwright_request(url: str) -> FetchResult:
     """Full headless browser fetch via Playwright."""
     log.info("[playwright] fetching %s", url)
@@ -86,6 +97,7 @@ async def playwright_request(url: str) -> FetchResult:
             await browser.close()
 
 
+@_with_params(user_agent=_BROWSER_UA, cache_provider="google")
 async def google_cache_request(url: str) -> FetchResult:
     """Fetch via Google's web cache."""
     log.info("[google_cache] fetching %s", url)

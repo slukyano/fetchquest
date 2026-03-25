@@ -7,6 +7,7 @@ import re
 from collections.abc import Sequence
 from typing import Callable, Awaitable
 
+from fetchquest.fetchlog import get_strategy_params, log_attempt, timed
 from fetchquest.result import FetchResult, FetchError
 from fetchquest.strategies import (
     simple_request,
@@ -49,16 +50,21 @@ async def fetch(
 
     for strategy in chain:
         name = strategy.__name__
-        try:
-            result = await strategy(url)
-            if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.body):
-                log.warning("[%s] looks like unrendered JS shell, continuing", name)
-                errors.append((name, RuntimeError("unrendered JS shell")))
-                continue
-            log.info("[%s] success (status %d)", name, result.status_code)
-            return result
-        except Exception as exc:
-            log.warning("[%s] failed: %s", name, exc)
-            errors.append((name, exc))
+        params = get_strategy_params(strategy)
+        with timed() as t:
+            try:
+                result = await strategy(url)
+                if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.body):
+                    log.warning("[%s] looks like unrendered JS shell, continuing", name)
+                    log_attempt(url=url, strategy=name, params=params, outcome="unrendered_js", status_code=result.status_code, duration_ms=t.ms)
+                    errors.append((name, RuntimeError("unrendered JS shell")))
+                    continue
+                log.info("[%s] success (status %d)", name, result.status_code)
+                log_attempt(url=url, strategy=name, params=params, outcome="success", status_code=result.status_code, duration_ms=t.ms)
+                return result
+            except Exception as exc:
+                log.warning("[%s] failed: %s", name, exc)
+                log_attempt(url=url, strategy=name, params=params, outcome="error", error=f"{type(exc).__name__}: {exc}", duration_ms=t.ms)
+                errors.append((name, exc))
 
     return FetchError(url=url, errors=errors)
