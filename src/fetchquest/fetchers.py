@@ -33,7 +33,10 @@ _MIN_VISIBLE_TEXT = 50
 
 def _looks_rendered(body: str) -> bool:
     """Return False if the HTML body looks like an unrendered JS shell."""
-    stripped = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", body, flags=re.DOTALL | re.IGNORECASE)
+    # Extract <body> content if present, so <head> meta tags don't inflate the count
+    m = re.search(r"<body[^>]*>(.*)</body>", body, flags=re.DOTALL | re.IGNORECASE)
+    text = m.group(1) if m else body
+    stripped = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", text, flags=re.DOTALL | re.IGNORECASE)
     stripped = re.sub(r"<[^>]+>", " ", stripped)
     stripped = re.sub(r"\s+", " ", stripped).strip()
     return len(stripped) >= _MIN_VISIBLE_TEXT

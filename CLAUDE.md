@@ -59,6 +59,16 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `style`
 
 When you need to run exploratory/throwaway scripts, create files under `.scratchpad/claude/` and run them with `uv run python .scratchpad/claude/<script>.py`. Do NOT inline large scripts as bash -c parameters.
 
+## Testing changes
+
+Always test end-to-end through user-facing entrypoints, not just unit tests:
+
+1. **Unit tests**: `uv run pytest -v`
+2. **CLI path**: `uv run fetchquest <URL>` — verify output is correct
+3. **MCP path**: use `.scratchpad/claude/` script with `mcp.ClientSession` to call `fetch_url` tool and verify the saved file
+
+When changing strategies or the fetch chain, compare outputs across strategies (text length, visible content) to make sure the chain picks the best result.
+
 ## Key conventions
 
 - Async throughout — strategies are `async def(url) -> FetchResult`
