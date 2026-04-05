@@ -66,35 +66,47 @@ def test_extension_content_type_wins_over_url():
 
 def test_save_result_creates_file(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    path = save_result(r, output_dir=str(tmp_path), file_prefix="my-page")
-    assert path.exists()
-    assert path.read_text() == r.body
-    assert path.parent == tmp_path
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="my-page")
+    assert len(paths) == 1
+    assert paths[0].exists()
+    assert paths[0].read_text() == r.body
+    assert paths[0].parent == tmp_path
 
 
 def test_save_result_filename_format(tmp_path):
     r = _result()
-    path = save_result(r, output_dir=str(tmp_path), file_prefix="test")
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="test")
     h = url_hash(r.url)
-    assert path.name == f"test-{h}.html"
+    assert paths[0].name == f"test-{h}.html"
 
 
 def test_save_result_no_prefix(tmp_path):
     r = _result()
-    path = save_result(r, output_dir=str(tmp_path))
+    paths = save_result(r, output_dir=str(tmp_path))
     h = url_hash(r.url)
-    assert path.name == f"{h}.html"
+    assert paths[0].name == f"{h}.html"
 
 
 def test_save_result_creates_dir(tmp_path):
     nested = tmp_path / "a" / "b"
     r = _result()
-    path = save_result(r, output_dir=str(nested), file_prefix="x")
-    assert path.exists()
-    assert path.parent == nested
+    paths = save_result(r, output_dir=str(nested), file_prefix="x")
+    assert paths[0].exists()
+    assert paths[0].parent == nested
 
 
 def test_save_result_json_extension(tmp_path):
     r = _result(headers={"content-type": "application/json"})
-    path = save_result(r, output_dir=str(tmp_path), file_prefix="api")
-    assert path.suffix == ".json"
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="api")
+    assert paths[0].suffix == ".json"
+
+
+def test_save_result_markdown_produces_both(tmp_path):
+    r = _result(headers={"content-type": "text/html"})
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", markdown=True)
+    assert len(paths) == 2
+    assert paths[0].suffix == ".html"
+    assert paths[1].suffix == ".md"
+    assert paths[0].read_text() == r.body
+    assert "<html>" not in paths[1].read_text()
+    assert "hello" in paths[1].read_text()

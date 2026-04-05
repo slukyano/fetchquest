@@ -61,13 +61,16 @@ When you need to run exploratory/throwaway scripts, create files under `.scratch
 
 ## Testing changes
 
-Always test end-to-end through user-facing entrypoints, not just unit tests:
+Always test end-to-end through **all three user-facing surfaces**, not just unit tests:
 
 1. **Unit tests**: `uv run pytest -v`
-2. **CLI path**: `uv run fetchquest <URL>` — verify output is correct
-3. **MCP path**: use `.scratchpad/claude/` script with `mcp.ClientSession` to call `fetch_url` tool and verify the saved file
+2. **API**: call `fetch()` / `result.to_markdown()` directly in a `.scratchpad/claude/` script
+3. **CLI**: `uv run fetchquest <URL>` (and with `--markdown`, `--output-dir`, etc.)
+4. **MCP**: use `.scratchpad/claude/` script with `mcp.ClientSession` to call `fetch_url` and verify the saved file(s)
 
-When changing strategies or the fetch chain, compare outputs across strategies (text length, visible content) to make sure the chain picks the best result.
+When verifying output, **read the actual content and check it by meaning** — assert on expected headings, keywords, and structure, not just byte lengths. For example, assert that the markdown contains "Growing your career" rather than just `len(md) > 0`.
+
+When changing strategies or the fetch chain, compare outputs across strategies to make sure the chain picks the best result.
 
 ## Key conventions
 

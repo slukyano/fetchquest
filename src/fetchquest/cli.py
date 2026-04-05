@@ -35,6 +35,7 @@ from fetchquest.strategies import google_cache_request
     default="",
     help="Descriptive prefix for the auto-named file (used with --output-dir).",
 )
+@click.option("--markdown", is_flag=True, help="Convert HTML to markdown.")
 @click.option(
     "--headers", is_flag=True, help="Print response headers before the body."
 )
@@ -47,6 +48,7 @@ def main(
     output: str | None,
     output_dir: str | None,
     file_prefix: str,
+    markdown: bool,
     headers: bool,
     cache: bool,
 ) -> None:
@@ -85,11 +87,16 @@ def main(
             click.echo(f"{k}: {v}", err=True)
 
     if output_dir:
-        path = save_result(result, output_dir=output_dir, file_prefix=file_prefix)
-        click.echo(str(path))
+        paths = save_result(
+            result, output_dir=output_dir, file_prefix=file_prefix, markdown=markdown,
+        )
+        for p in paths:
+            click.echo(str(p))
     elif output:
+        content = result.to_markdown() if markdown else result.body
         with open(output, "w") as f:
-            f.write(result.body)
-        click.echo(f"Wrote {len(result.body)} bytes to {output}", err=True)
+            f.write(content)
+        click.echo(f"Wrote {len(content)} bytes to {output}", err=True)
     else:
-        click.echo(result.body)
+        content = result.to_markdown() if markdown else result.body
+        click.echo(content)

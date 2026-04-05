@@ -2,6 +2,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import html2text
+
+
+def _make_converter() -> html2text.HTML2Text:
+    h = html2text.HTML2Text()
+    h.body_width = 0  # no line wrapping
+    h.ignore_images = True
+    h.ignore_links = False
+    return h
+
 
 @dataclass
 class FetchResult:
@@ -16,6 +26,10 @@ class FetchResult:
     @property
     def ok(self) -> bool:
         return 200 <= self.status_code < 400
+
+    def to_markdown(self) -> str:
+        """Convert HTML body to markdown."""
+        return _make_converter().handle(self.body).strip()
 
 
 @dataclass

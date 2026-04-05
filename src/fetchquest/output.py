@@ -39,17 +39,28 @@ def save_result(
     *,
     output_dir: str,
     file_prefix: str = "",
-) -> Path:
-    """Save a FetchResult body to an auto-named file and return the path."""
+    markdown: bool = False,
+) -> list[Path]:
+    """Save a FetchResult to auto-named file(s) and return the paths.
+
+    Always saves the original HTML.  When *markdown* is True, also saves
+    a ``.md`` conversion alongside it.  Returns a list of all written paths.
+    """
     dir_path = Path(output_dir)
     dir_path.mkdir(parents=True, exist_ok=True)
 
-    ext = extension_from_result(result)
     h = url_hash(result.url)
-
     parts = [p for p in (file_prefix, h) if p]
-    filename = "-".join(parts) + ext
+    stem = "-".join(parts)
 
-    file_path = dir_path / filename
-    file_path.write_text(result.body, encoding="utf-8")
-    return file_path
+    ext = extension_from_result(result)
+    html_path = dir_path / (stem + ext)
+    html_path.write_text(result.body, encoding="utf-8")
+    paths = [html_path]
+
+    if markdown:
+        md_path = dir_path / (stem + ".md")
+        md_path.write_text(result.to_markdown(), encoding="utf-8")
+        paths.append(md_path)
+
+    return paths
