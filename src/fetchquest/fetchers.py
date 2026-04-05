@@ -56,7 +56,7 @@ async def fetch(
         with timed() as t:
             try:
                 result = await strategy(url)
-                if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.body):
+                if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.source):
                     log.warning("[%s] looks like unrendered JS shell, continuing", name)
                     log_attempt(url=url, strategy=name, params=params, outcome="unrendered_js", status_code=result.status_code, duration_ms=t.ms)
                     errors.append((name, RuntimeError("unrendered JS shell")))

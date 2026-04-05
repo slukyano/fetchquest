@@ -39,7 +39,7 @@ async def simple_request(url: str) -> FetchResult:
         return FetchResult(
             url=url,
             status_code=resp.status_code,
-            body=resp.text,
+            source=resp.text,
             strategy="simple",
             headers=dict(resp.headers),
         )
@@ -73,7 +73,7 @@ async def ua_spoof_request(url: str) -> FetchResult:
         return FetchResult(
             url=url,
             status_code=resp.status_code,
-            body=resp.text,
+            source=resp.text,
             strategy="ua_spoof",
             headers=dict(resp.headers),
         )
@@ -96,7 +96,7 @@ async def playwright_request(url: str) -> FetchResult:
             return FetchResult(
                 url=url,
                 status_code=resp.status,
-                body=body,
+                source=body,
                 strategy="playwright",
                 headers=dict(resp.headers) if resp.headers else {},
             )
@@ -119,7 +119,7 @@ async def google_cache_request(url: str) -> FetchResult:
         return FetchResult(
             url=url,
             status_code=resp.status_code,
-            body=resp.text,
+            source=resp.text,
             strategy="google_cache",
             headers=dict(resp.headers),
         )

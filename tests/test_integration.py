@@ -29,7 +29,7 @@ async def test_hard_url_fetched_successfully(url: str, expected_substr: str):
     result = await fetch(url)
     assert isinstance(result, FetchResult), f"all strategies failed: {result.summary()}"
     assert result.ok, f"got status {result.status_code}"
-    assert expected_substr.lower() in result.body.lower(), (
+    assert expected_substr.lower() in result.source.lower(), (
         f"expected '{expected_substr}' in body (strategy: {result.strategy})"
     )
 
@@ -47,6 +47,6 @@ async def test_js_shell_detected_and_playwright_used(url: str, expected_substr: 
     result = await fetch(url)
     assert isinstance(result, FetchResult), f"all strategies failed: {result.summary()}"
     assert result.strategy == "playwright", f"expected playwright, got {result.strategy}"
-    assert expected_substr.lower() in result.body.lower(), (
+    assert expected_substr.lower() in result.source.lower(), (
         f"expected '{expected_substr}' in body"
     )

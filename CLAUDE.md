@@ -65,7 +65,7 @@ Always test end-to-end through **all three user-facing surfaces**, not just unit
 
 1. **Unit tests**: `uv run pytest -v`
 2. **API**: call `fetch()` / `result.to_markdown()` directly in a `.scratchpad/claude/` script
-3. **CLI**: `uv run fetchquest <URL>` (and with `--markdown`, `--output-dir`, etc.)
+3. **CLI**: `uv run fetchquest <URL>` (and with `-f markdown`, `--output-dir`, etc.)
 4. **MCP**: use `.scratchpad/claude/` script with `mcp.ClientSession` to call `fetch_url` and verify the saved file(s)
 
 When verifying output, **read the actual content and check it by meaning** — assert on expected headings, keywords, and structure, not just byte lengths. For example, assert that the markdown contains "Growing your career" rather than just `len(md) > 0`.

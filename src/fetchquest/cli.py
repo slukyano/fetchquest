@@ -9,7 +9,7 @@ import sys
 import click
 
 from fetchquest.fetchers import fetch, DEFAULT_CHAIN
-from fetchquest.output import save_result
+from fetchquest.output import save_result, VALID_FORMATS
 from fetchquest.result import FetchError
 from fetchquest.strategies import google_cache_request
 
@@ -35,7 +35,14 @@ from fetchquest.strategies import google_cache_request
     default="",
     help="Descriptive prefix for the auto-named file (used with --output-dir).",
 )
-@click.option("--markdown", is_flag=True, help="Convert HTML to markdown.")
+@click.option(
+    "-f",
+    "--format",
+    "formats",
+    multiple=True,
+    type=click.Choice(sorted(VALID_FORMATS)),
+    help="Output format(s). Repeatable with --output-dir (e.g. -f source -f markdown).",
+)
 @click.option(
     "--headers", is_flag=True, help="Print response headers before the body."
 )
@@ -48,7 +55,7 @@ def main(
     output: str | None,
     output_dir: str | None,
     file_prefix: str,
-    markdown: bool,
+    formats: tuple[str, ...],
     headers: bool,
     cache: bool,
 ) -> None:
@@ -62,9 +69,23 @@ def main(
       (default)      Print body to stdout (inline mode).
       -o FILE        Write body to an exact file path.
       --output-dir   Save to an auto-named file in a directory (file mode).
+
+    \b
+    Formats (-f):
+      source         Original fetched content (default).
+      markdown       Convert HTML to markdown.
+      Multiple -f flags allowed with --output-dir to save both.
     """
     if output and output_dir:
         raise click.UsageError("Cannot use both -o/--output and --output-dir.")
+
+    if not formats:
+        formats = ("markdown",)
+
+    if not output_dir and len(formats) > 1:
+        raise click.UsageError(
+            "Multiple formats require --output-dir (stdout and -o support only one)."
+        )
 
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.WARNING,
@@ -88,15 +109,17 @@ def main(
 
     if output_dir:
         paths = save_result(
-            result, output_dir=output_dir, file_prefix=file_prefix, markdown=markdown,
+            result, output_dir=output_dir, file_prefix=file_prefix, formats=formats,
         )
         for p in paths:
             click.echo(str(p))
     elif output:
-        content = result.to_markdown() if markdown else result.body
+        fmt = formats[0]
+        content = result.to_markdown() if fmt == "markdown" else result.source
         with open(output, "w") as f:
             f.write(content)
         click.echo(f"Wrote {len(content)} bytes to {output}", err=True)
     else:
-        content = result.to_markdown() if markdown else result.body
+        fmt = formats[0]
+        content = result.to_markdown() if fmt == "markdown" else result.source
         click.echo(content)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from mcp.server.fastmcp import FastMCP
 
 from fetchquest.fetchers import fetch, DEFAULT_CHAIN
-from fetchquest.output import save_result
+from fetchquest.output import save_result, VALID_FORMATS
 from fetchquest.result import FetchError
 from fetchquest.strategies import google_cache_request
 
@@ -18,7 +18,7 @@ async def fetch_url(
     output_dir: str,
     file_prefix: str,
     use_cache: bool = False,
-    markdown: bool = False,
+    formats: str = "source",
 ) -> str:
     """Fetch a web page using resilient fallback strategies.
 
@@ -35,23 +35,32 @@ async def fetch_url(
         output_dir: Directory to save the fetched file in (created if missing).
         file_prefix: Descriptive prefix for the filename (e.g. "pricing-page").
         use_cache: Include Google web cache as a fallback strategy (default false).
-        markdown: Also save a markdown conversion alongside the HTML (default false).
+        formats: Comma-separated output formats: "source", "markdown", or
+            "source,markdown" for both. Markdown requires HTML source content.
     """
+    fmt_tuple = tuple(f.strip() for f in formats.split(","))
+    bad = set(fmt_tuple) - VALID_FORMATS
+    if bad:
+        return f"Error: invalid format(s): {', '.join(sorted(bad))}. Valid: {', '.join(sorted(VALID_FORMATS))}"
+
     chain = [*DEFAULT_CHAIN, google_cache_request] if use_cache else DEFAULT_CHAIN
     result = await fetch(url, chain=chain)
 
     if isinstance(result, FetchError):
         return f"Error: {result.summary()}"
 
-    paths = save_result(
-        result, output_dir=output_dir, file_prefix=file_prefix, markdown=markdown,
-    )
+    try:
+        paths = save_result(
+            result, output_dir=output_dir, file_prefix=file_prefix, formats=fmt_tuple,
+        )
+    except ValueError as exc:
+        return f"Error: {exc}"
 
     lines = [
         f"Strategy: {result.strategy}",
         f"Status: {result.status_code}",
         f"URL: {result.url}",
-        f"Size: {len(result.body)} bytes",
+        f"Size: {len(result.source)} bytes",
     ]
     for p in paths:
         lines.append(f"File: {p}")

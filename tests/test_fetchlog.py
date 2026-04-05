@@ -13,7 +13,7 @@ _REAL_BODY = "<html><body><p>" + "Hello world. " * 20 + "</p></body></html>"
 
 
 async def _succeed(url: str) -> FetchResult:
-    return FetchResult(url=url, status_code=200, body=_REAL_BODY, strategy="mock_succeed")
+    return FetchResult(url=url, status_code=200, source=_REAL_BODY, strategy="mock_succeed")
 
 
 async def _fail(url: str) -> FetchResult:

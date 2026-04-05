@@ -11,7 +11,7 @@ _REAL_BODY = "<html><body><p>" + "Hello world. " * 20 + "</p></body></html>"
 
 
 async def _succeed(url: str) -> FetchResult:
-    return FetchResult(url=url, status_code=200, body=_REAL_BODY, strategy="mock_succeed")
+    return FetchResult(url=url, status_code=200, source=_REAL_BODY, strategy="mock_succeed")
 
 
 async def _fail(url: str) -> FetchResult:
@@ -27,7 +27,7 @@ async def test_first_strategy_wins():
     result = await fetch("https://example.com", chain=[_succeed, _fail])
     assert isinstance(result, FetchResult)
     assert result.strategy == "mock_succeed"
-    assert "Hello world" in result.body
+    assert "Hello world" in result.source
 
 
 async def test_fallback_on_failure():
@@ -50,11 +50,11 @@ async def test_empty_chain_returns_error():
 
 
 async def test_result_ok_property():
-    good = FetchResult(url="u", status_code=200, body="", strategy="x")
+    good = FetchResult(url="u", status_code=200, source="", strategy="x")
     assert good.ok
-    redirect = FetchResult(url="u", status_code=301, body="", strategy="x")
+    redirect = FetchResult(url="u", status_code=301, source="", strategy="x")
     assert redirect.ok
-    bad = FetchResult(url="u", status_code=403, body="", strategy="x")
+    bad = FetchResult(url="u", status_code=403, source="", strategy="x")
     assert not bad.ok
 
 
@@ -68,11 +68,11 @@ _JS_SHELL = (
 
 
 async def _js_shell(url: str) -> FetchResult:
-    return FetchResult(url=url, status_code=200, body=_JS_SHELL, strategy="mock_js_shell")
+    return FetchResult(url=url, status_code=200, source=_JS_SHELL, strategy="mock_js_shell")
 
 
 async def _playwright_sparse(url: str) -> FetchResult:
-    return FetchResult(url=url, status_code=200, body="<html><body></body></html>", strategy="playwright")
+    return FetchResult(url=url, status_code=200, source="<html><body></body></html>", strategy="playwright")
 
 
 async def test_js_shell_triggers_fallback():

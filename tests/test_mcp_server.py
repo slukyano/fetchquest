@@ -12,7 +12,7 @@ async def test_successful_fetch_saves_file(tmp_path):
     mock_result = FetchResult(
         url="https://example.com",
         status_code=200,
-        body="<html>Hello</html>",
+        source="<html>Hello</html>",
         strategy="simple_request",
         headers={"content-type": "text/html"},
     )
@@ -32,6 +32,12 @@ async def test_successful_fetch_saves_file(tmp_path):
     assert files[0].read_text() == "<html>Hello</html>"
 
 
+async def test_fetch_url_invalid_format(tmp_path):
+    text = await fetch_url("https://example.com", str(tmp_path), "x", formats="bogus")
+    assert text.startswith("Error:")
+    assert "invalid format" in text
+
+
 async def test_failed_fetch_returns_error_summary():
     mock_error = FetchError(
         url="https://example.com",
@@ -48,7 +54,7 @@ async def test_response_includes_url_and_size(tmp_path):
     mock_result = FetchResult(
         url="https://example.com/page",
         status_code=200,
-        body="content",
+        source="content",
         strategy="ua_spoof_request",
     )
     with patch("fetchquest.mcp_server.fetch", new_callable=AsyncMock, return_value=mock_result):

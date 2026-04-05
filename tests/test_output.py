@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import pytest
+
 from fetchquest.output import extension_from_result, save_result, url_hash
 from fetchquest.result import FetchResult
 
 
-def _result(url: str = "https://example.com", headers: dict | None = None) -> FetchResult:
+def _result(url: str = "https://example.com", headers: dict | None = None, source: str | None = None) -> FetchResult:
     return FetchResult(
         url=url,
         status_code=200,
-        body="<html><body>hello</body></html>",
+        source=source or "<html><body>hello</body></html>",
         strategy="test",
         headers=headers or {},
     )
@@ -69,7 +71,7 @@ def test_save_result_creates_file(tmp_path):
     paths = save_result(r, output_dir=str(tmp_path), file_prefix="my-page")
     assert len(paths) == 1
     assert paths[0].exists()
-    assert paths[0].read_text() == r.body
+    assert paths[0].read_text() == r.source
     assert paths[0].parent == tmp_path
 
 
@@ -101,12 +103,26 @@ def test_save_result_json_extension(tmp_path):
     assert paths[0].suffix == ".json"
 
 
-def test_save_result_markdown_produces_both(tmp_path):
+def test_save_result_both_formats(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", markdown=True)
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("source", "markdown"))
     assert len(paths) == 2
     assert paths[0].suffix == ".html"
     assert paths[1].suffix == ".md"
-    assert paths[0].read_text() == r.body
+    assert paths[0].read_text() == r.source
     assert "<html>" not in paths[1].read_text()
     assert "hello" in paths[1].read_text()
+
+
+def test_save_result_markdown_only(tmp_path):
+    r = _result(headers={"content-type": "text/html"})
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("markdown",))
+    assert len(paths) == 1
+    assert paths[0].suffix == ".md"
+    assert "hello" in paths[0].read_text()
+
+
+def test_save_result_markdown_rejects_non_html(tmp_path):
+    r = _result(headers={"content-type": "application/json"}, source='{"key": "value"}')
+    with pytest.raises(ValueError, match="not HTML"):
+        save_result(r, output_dir=str(tmp_path), formats=("markdown",))
