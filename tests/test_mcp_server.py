@@ -26,8 +26,10 @@ async def test_successful_fetch_saves_file(tmp_path):
     assert ".html" in text
     # Body should NOT be in the response
     assert "<html>Hello</html>" not in text
-    # File should exist on disk
-    files = list(tmp_path.iterdir())
+    # File should exist on disk in the raw/ subdirectory
+    raw_dir = tmp_path / "raw"
+    assert raw_dir.is_dir()
+    files = list(raw_dir.iterdir())
     assert len(files) == 1
     assert files[0].read_text() == "<html>Hello</html>"
 

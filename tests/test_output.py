@@ -72,7 +72,7 @@ def test_save_result_creates_file(tmp_path):
     assert len(paths) == 1
     assert paths[0].exists()
     assert paths[0].read_text() == r.source
-    assert paths[0].parent == tmp_path
+    assert paths[0].parent == tmp_path / "raw"
 
 
 def test_save_result_filename_format(tmp_path):
@@ -94,7 +94,7 @@ def test_save_result_creates_dir(tmp_path):
     r = _result()
     paths = save_result(r, output_dir=str(nested), file_prefix="x")
     assert paths[0].exists()
-    assert paths[0].parent == nested
+    assert paths[0].parent == nested / "raw"
 
 
 def test_save_result_json_extension(tmp_path):
@@ -105,7 +105,7 @@ def test_save_result_json_extension(tmp_path):
 
 def test_save_result_both_formats(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("source", "markdown"))
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "markdown"))
     assert len(paths) == 2
     assert paths[0].suffix == ".html"
     assert paths[1].suffix == ".md"

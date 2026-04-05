@@ -34,7 +34,7 @@ def extension_from_result(result: FetchResult) -> str:
     return ".html"
 
 
-VALID_FORMATS = {"source", "markdown"}
+VALID_FORMATS = {"raw", "markdown"}
 
 
 def save_result(
@@ -42,19 +42,19 @@ def save_result(
     *,
     output_dir: str,
     file_prefix: str = "",
-    formats: tuple[str, ...] = ("source",),
+    formats: tuple[str, ...] = ("raw",),
 ) -> list[Path]:
     """Save a FetchResult to auto-named file(s) and return the paths.
 
     *formats* controls which files are written:
-      - ``"source"``   — original fetched content (HTML, JSON, etc.)
+      - ``"raw"``      — original fetched content (HTML, JSON, etc.)
       - ``"markdown"`` — HTML converted to markdown (raises ValueError
         if the source content is not HTML)
 
     Multiple formats may be requested; one file per format is written.
+    Each format is saved in its own subdirectory under *output_dir*.
     """
     dir_path = Path(output_dir)
-    dir_path.mkdir(parents=True, exist_ok=True)
 
     h = url_hash(result.url)
     parts = [p for p in (file_prefix, h) if p]
@@ -62,14 +62,18 @@ def save_result(
 
     paths: list[Path] = []
 
-    if "source" in formats:
+    if "raw" in formats:
         ext = extension_from_result(result)
-        src_path = dir_path / (stem + ext)
+        fmt_dir = dir_path / "raw"
+        fmt_dir.mkdir(parents=True, exist_ok=True)
+        src_path = fmt_dir / (stem + ext)
         src_path.write_text(result.source, encoding="utf-8")
         paths.append(src_path)
 
     if "markdown" in formats:
-        md_path = dir_path / (stem + ".md")
+        fmt_dir = dir_path / "markdown"
+        fmt_dir.mkdir(parents=True, exist_ok=True)
+        md_path = fmt_dir / (stem + ".md")
         md_path.write_text(result.to_markdown(), encoding="utf-8")
         paths.append(md_path)
 

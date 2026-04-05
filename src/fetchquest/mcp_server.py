@@ -18,7 +18,7 @@ async def fetch_url(
     output_dir: str,
     file_prefix: str,
     use_cache: bool = False,
-    formats: str = "source",
+    formats: str = "raw",
 ) -> str:
     """Fetch a web page using resilient fallback strategies.
 
@@ -35,8 +35,8 @@ async def fetch_url(
         output_dir: Directory to save the fetched file in (created if missing).
         file_prefix: Descriptive prefix for the filename (e.g. "pricing-page").
         use_cache: Include Google web cache as a fallback strategy (default false).
-        formats: Comma-separated output formats: "source", "markdown", or
-            "source,markdown" for both. Markdown requires HTML source content.
+        formats: Comma-separated output formats: "raw", "markdown", or
+            "raw,markdown" for both. Markdown requires HTML source content.
     """
     fmt_tuple = tuple(f.strip() for f in formats.split(","))
     bad = set(fmt_tuple) - VALID_FORMATS
