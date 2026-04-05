@@ -41,7 +41,7 @@ from fetchquest.strategies import google_cache_request
     "formats",
     multiple=True,
     type=click.Choice(sorted(VALID_FORMATS)),
-    help="Output format(s). Repeatable with --output-dir (e.g. -f source -f markdown).",
+    help="Output format(s). Repeatable with --output-dir (e.g. -f raw -f markdown).",
 )
 @click.option(
     "--headers", is_flag=True, help="Print response headers before the body."
@@ -72,7 +72,7 @@ def main(
 
     \b
     Formats (-f):
-      source         Original fetched content (default).
+      raw            Original fetched content (default).
       markdown       Convert HTML to markdown.
       Multiple -f flags allowed with --output-dir to save both.
     """
