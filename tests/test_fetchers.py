@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ssl
 from unittest.mock import AsyncMock, patch
 
-from fetchquest.fetchers import _looks_rendered, fetch
+import httpx
+
+from fetchquest.fetchers import _is_tls_error, _looks_rendered, fetch
 from fetchquest.result import FetchError, FetchResult
 from fetchquest.strategies import FetchConfig
 
@@ -97,16 +100,26 @@ async def test_smart_both_non_200_fails():
     assert isinstance(result, FetchError)
 
 
-async def test_smart_cache_fallback():
-    """smart-cache: both non-200, cache succeeds → success."""
+async def test_smart_cache_fallback_on_404():
+    """smart-cache: both return 404 → wayback succeeds."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=403))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=403))),
-        patch("fetchquest.fetchers.make_cache", _mock_factory(_make_result(strategy="google_cache"))),
+        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=404))),
+        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=404))),
+        patch("fetchquest.fetchers.make_cache", _mock_factory(_make_result(strategy="cache"))),
     ):
         result = await fetch("https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)
-    assert result.strategy == "google_cache"
+    assert result.strategy == "cache"
+
+
+async def test_smart_cache_no_fallback_on_403():
+    """smart-cache: both return 403 → wayback NOT tried (not a gone resource)."""
+    with (
+        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=403))),
+        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=403))),
+    ):
+        result = await fetch("https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True)
+    assert isinstance(result, FetchError)
 
 
 async def test_smart_simple_exc_ua_spoof_200():
@@ -155,3 +168,62 @@ def test_looks_rendered_js_shell():
 
 def test_looks_rendered_empty():
     assert not _looks_rendered("")
+
+
+# --- TLS error detection ---
+
+def test_is_tls_error_with_ssl_cert_error():
+    inner = ssl.SSLCertVerificationError("cert verify failed")
+    middle = Exception("connect")
+    middle.__cause__ = inner
+    outer = httpx.ConnectError("connect")
+    outer.__cause__ = middle
+    assert _is_tls_error(outer)
+
+
+def test_is_tls_error_with_generic_ssl_error():
+    inner = ssl.SSLError("protocol error")
+    outer = httpx.ConnectError("connect")
+    outer.__cause__ = inner
+    assert _is_tls_error(outer)
+
+
+def test_is_tls_error_false_for_dns():
+    inner = OSError("Name or service not known")
+    outer = httpx.ConnectError("connect")
+    outer.__cause__ = inner
+    assert not _is_tls_error(outer)
+
+
+def test_is_tls_error_false_for_connection_refused():
+    outer = httpx.ConnectError("connect")
+    outer.__cause__ = ConnectionRefusedError()
+    assert not _is_tls_error(outer)
+
+
+# --- TLS fallback to Playwright ---
+
+async def test_smart_tls_error_falls_back_to_playwright():
+    """Both httpx strategies fail with TLS error → falls back to playwright."""
+    tls_exc = httpx.ConnectError("connect")
+    tls_exc.__cause__ = ssl.SSLCertVerificationError("cert verify failed")
+    with (
+        patch("fetchquest.fetchers.make_simple", _mock_factory_exc("simple", tls_exc)),
+        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory_exc("ua_spoof", tls_exc)),
+        patch("fetchquest.fetchers.make_playwright", _mock_factory(_make_result(strategy="playwright"))),
+    ):
+        result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
+    assert isinstance(result, FetchResult)
+    assert result.strategy == "playwright"
+
+
+async def test_smart_non_tls_error_does_not_try_playwright():
+    """Both httpx strategies fail with non-TLS error → no playwright, just FetchError."""
+    dns_exc = httpx.ConnectError("connect")
+    dns_exc.__cause__ = OSError("Name or service not known")
+    with (
+        patch("fetchquest.fetchers.make_simple", _mock_factory_exc("simple", dns_exc)),
+        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory_exc("ua_spoof", dns_exc)),
+    ):
+        result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
+    assert isinstance(result, FetchError)

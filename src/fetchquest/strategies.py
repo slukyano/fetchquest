@@ -3,16 +3,34 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
+import ssl
 from dataclasses import dataclass
 from typing import Callable, Awaitable
 from urllib.parse import quote
 
+import certifi
 import httpx
+import truststore
 
 from fetchquest.result import FetchResult
 
 log = logging.getLogger("fetchquest")
+
+
+@functools.lru_cache(maxsize=1)
+def _make_ssl_context() -> truststore.SSLContext:
+    """Build an SSL context that trusts OS store + certifi roots.
+
+    Uses truststore so that corporate proxy / intranet CAs from the OS
+    trust store are honoured.  On macOS / Windows the OS evaluator also
+    handles AIA fetching for incomplete certificate chains.  certifi is
+    loaded on top as a safety net for bare containers without system CAs.
+    """
+    ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations(cafile=certifi.where())
+    return ctx
 
 Strategy = Callable[[str], Awaitable[FetchResult]]
 
@@ -113,6 +131,7 @@ def make_simple(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
             timeout=timeout,
             follow_redirects=True,
             max_redirects=config.max_redirects,
+            verify=_make_ssl_context(),
         ) as client:
             resp = await client.get(url)
             return FetchResult(
@@ -136,6 +155,7 @@ def make_ua_spoof(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
             follow_redirects=True,
             max_redirects=config.max_redirects,
             headers=_BROWSER_HEADERS,
+            verify=_make_ssl_context(),
         ) as client:
             resp = await client.get(url)
             return FetchResult(
@@ -187,31 +207,52 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
 
 
 def make_cache(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
-    """Create a Google web cache strategy."""
-    @_with_params(user_agent=_BROWSER_UA, cache_provider="google")
-    async def google_cache_request(url: str) -> FetchResult:
-        log.info("[google_cache] fetching %s", url)
-        cache_url = f"https://webcache.googleusercontent.com/search?q=cache:{quote(url, safe='')}"
+    """Create an Internet Archive Wayback Machine strategy."""
+    _CDX_URL = "https://web.archive.org/cdx/search/cdx"
+
+    @_with_params(cache_provider="wayback")
+    async def cache_request(url: str) -> FetchResult:
+        log.info("[wayback] looking up %s", url)
         timeout = httpx.Timeout(config.timeout)
         async with httpx.AsyncClient(
             timeout=timeout,
             follow_redirects=True,
             max_redirects=config.max_redirects,
-            headers={"User-Agent": _BROWSER_UA},
+            verify=_make_ssl_context(),
         ) as client:
-            resp = await client.get(cache_url)
+            # Step 1: query CDX API for the most recent snapshot
+            cdx_resp = await client.get(
+                _CDX_URL,
+                params={
+                    "url": url,
+                    "output": "json",
+                    "limit": "1",
+                    "fl": "timestamp",
+                    "filter": "statuscode:200",
+                },
+            )
+            rows = cdx_resp.json() if cdx_resp.status_code == 200 else []
+            # CDX returns [header_row, ...data_rows]; skip header
+            if len(rows) < 2:
+                raise RuntimeError(f"No Wayback snapshot for {url}")
+            timestamp = rows[1][0]
+
+            # Step 2: fetch the archived page
+            archive_url = f"https://web.archive.org/web/{timestamp}/{url}"
+            log.info("[wayback] fetching %s (snapshot %s)", url, timestamp)
+            resp = await client.get(archive_url)
             return FetchResult(
                 url=url,
                 status_code=resp.status_code,
                 source=resp.text,
-                strategy="google_cache",
+                strategy="cache",
                 headers=dict(resp.headers),
             )
-    return google_cache_request
+    return cache_request
 
 
 # Module-level instances with default config
 simple_request = make_simple()
 ua_spoof_request = make_ua_spoof()
 playwright_request = make_playwright()
-google_cache_request = make_cache()
+cache_request = make_cache()

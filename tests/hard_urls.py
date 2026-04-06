@@ -31,3 +31,15 @@ JS_SHELL_URLS: list[tuple[str, str]] = [
         "whatsapp",
     ),
 ]
+
+# URLs with broken TLS certificate chains (wrong/missing intermediate).
+# On macOS/Windows the truststore SSL context handles these via AIA.
+# On Linux the smart chain falls back to Playwright (Chromium does AIA).
+TLS_URLS: list[tuple[str, str]] = [
+    # Medium-hosted blog — server sends wrong Sectigo intermediate cert;
+    # Python's ssl module cannot build the chain without AIA fetching.
+    (
+        "https://netflixtechblog.com/scaling-global-storytelling-modernizing-localization-analytics-at-netflix-816f47290641",
+        "netflix",
+    ),
+]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import ssl
 
 from fetchquest.fetchlog import get_strategy_params, log_attempt, timed
 from fetchquest.result import FetchResult, FetchError
@@ -22,12 +23,24 @@ log = logging.getLogger("fetchquest")
 
 _MIN_VISIBLE_TEXT = 50
 
+
+def _is_tls_error(exc: Exception) -> bool:
+    """Return True if *exc*'s cause chain contains an ssl.SSLError."""
+    cur: BaseException | None = exc
+    while cur is not None:
+        if isinstance(cur, ssl.SSLError):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+_GONE_STATUSES = frozenset({404, 410})
+
 # Map CLI strategy names to factory functions
 _STRATEGY_MAP: dict[str, type] = {
     "simple": make_simple,
     "ua-spoof": make_ua_spoof,
     "playwright": make_playwright,
-    "cache": make_cache,
+    "wayback": make_cache,
 }
 
 
@@ -106,15 +119,36 @@ async def _smart_chain(
 
     # Step 2: No 200 from either
     if winning is None:
-        if with_cache:
-            cache = make_cache(config)
-            result = await _try_strategy(cache, url, config, no_log=no_log)
-            if isinstance(result, FetchResult) and result.status_code == 200:
+        # If both httpx strategies failed due to TLS, Playwright (Chromium)
+        # may succeed — it uses a different TLS stack with AIA support.
+        if any(_is_tls_error(err) for _, err in errors):
+            log.info("[smart] TLS error on all httpx strategies, trying playwright")
+            pw = make_playwright(config)
+            result = await _try_strategy(pw, url, config, no_log=no_log)
+            if isinstance(result, FetchResult):
                 return result
-            if isinstance(result, Exception):
-                errors.append(("cache", result))
-            elif isinstance(result, FetchResult):
-                errors.append(("cache", RuntimeError(f"HTTP {result.status_code}")))
+            errors.append(("playwright", result))
+
+        # If the resource is definitively gone (404/410), try the Wayback
+        # Machine for an archived copy.  We only do this for clear "gone"
+        # signals — not for 403, 5xx, or other transient failures.
+        if with_cache:
+            got_gone = any(
+                isinstance(err, RuntimeError) and any(
+                    f"HTTP {code}" in str(err) for code in _GONE_STATUSES
+                )
+                for _, err in errors
+            )
+            if got_gone:
+                log.info("[smart] resource is gone (404/410), trying wayback")
+                wb = make_cache(config)
+                result = await _try_strategy(wb, url, config, no_log=no_log)
+                if isinstance(result, FetchResult) and result.status_code == 200:
+                    return result
+                if isinstance(result, Exception):
+                    errors.append(("wayback", result))
+                elif isinstance(result, FetchResult):
+                    errors.append(("wayback", RuntimeError(f"HTTP {result.status_code}")))
         return FetchError(url=url, errors=errors)
 
     # Step 3: Got 200

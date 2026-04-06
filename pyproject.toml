@@ -12,6 +12,7 @@ dependencies = [
     "click>=8.1",
     "playwright>=1.49",
     "html2text>=2025.4.15",
+    "truststore>=0.10.4",
 ]
 
 [project.scripts]
