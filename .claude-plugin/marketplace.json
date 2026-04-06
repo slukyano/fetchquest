@@ -1,0 +1,12 @@
+{
+  "name": "fetchquest",
+  "owner": { "name": "Stanislav Lukyanov" },
+  "plugins": [
+    {
+      "name": "fetchquest",
+      "source": "./",
+      "description": "The web fetcher that always finds a way",
+      "version": "0.1.0"
+    }
+  ]
+}

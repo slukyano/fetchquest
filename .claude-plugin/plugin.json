@@ -1,0 +1,11 @@
+{
+  "name": "fetchquest",
+  "description": "The web fetcher that always finds a way",
+  "version": "0.1.0",
+  "author": {
+    "name": "Stanislav Lukyanov",
+    "email": "stan@slukyano.dev"
+  },
+  "repository": "https://github.com/slukyano/fetchquest",
+  "license": "MIT"
+}

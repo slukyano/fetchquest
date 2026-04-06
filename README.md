@@ -79,29 +79,21 @@ result = await fetch(url, chain=[simple_request, playwright_request])
 | 1 | `simple_request` | Plain `httpx` GET with default headers |
 | 2 | `ua_spoof_request` | `httpx` GET with browser-like `User-Agent` and headers |
 | 3 | `playwright_request` | Full headless Chromium via Playwright (waits for network idle) |
-| 4 | `google_cache_request` | Fetches Google's cached version of the page (**opt-in**: `--cache` in CLI, `use_cache` in MCP) |
+| 4 | `google_cache_request` | Fetches Google's cached version of the page (**opt-in**: `--cache`) |
 
 Each strategy returns a `FetchResult` on success or raises on failure. The chain orchestrator collects all errors and returns a `FetchError` if every strategy fails.
 
-## MCP server
+## Claude Code plugin
 
-FetchQuest can run as an [MCP](https://modelcontextprotocol.io/) server, letting Claude Code (or any MCP client) fetch web pages as a tool.
-
-```bash
-uv run fetchquest-mcp   # starts stdio server
-```
-
-### Claude Code setup
+FetchQuest is a [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code/plugins) that provides a `/fetchquest:fetch` skill for fetching web pages.
 
 ```bash
-# from GitHub (works on any machine)
-claude mcp add fetchquest -- uvx --from git+https://github.com/slukyano/fetchquest fetchquest-mcp
-
-# from source checkout
-claude mcp add fetchquest -- uv --directory /path/to/fetchquest run fetchquest-mcp
+# install the plugin
+claude plugin marketplace add slukyano/fetchquest
+claude plugin install fetchquest@fetchquest
 ```
 
-The server exposes a single `fetch_url` tool that accepts a URL and returns the page content along with which strategy succeeded and the HTTP status code.
+Then use `/fetchquest:fetch <url>` in any project, or let Claude auto-invoke the skill when it needs to fetch a page.
 
 ## Fetch log
 

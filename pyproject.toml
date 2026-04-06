@@ -1,23 +1,21 @@
 [project]
 name = "fetchquest"
 version = "0.1.0"
-description = "Resilient web fetcher with fallback chain: simple request → UA spoofing → Playwright → Google cache"
+description = "The web fetcher that always finds a way"
 readme = "README.md"
 authors = [
-    { name = "Stanislav Lukyanov", email = "stanlukyanov@gmail.com" }
+    { name = "Stanislav Lukyanov", email = "stan@slukyano.dev" }
 ]
 requires-python = ">=3.14"
 dependencies = [
     "httpx>=0.28",
     "click>=8.1",
     "playwright>=1.49",
-    "mcp>=1.6.0",
     "html2text>=2025.4.15",
 ]
 
 [project.scripts]
 fetchquest = "fetchquest.cli:main"
-fetchquest-mcp = "fetchquest.mcp_server:main"
 
 [dependency-groups]
 dev = [
