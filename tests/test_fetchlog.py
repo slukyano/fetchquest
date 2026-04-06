@@ -5,19 +5,6 @@ from __future__ import annotations
 import json
 
 from fetchquest.fetchlog import get_strategy_params, log_attempt
-from fetchquest.fetchers import fetch
-from fetchquest.result import FetchResult
-
-
-_REAL_BODY = "<html><body><p>" + "Hello world. " * 20 + "</p></body></html>"
-
-
-async def _succeed(url: str) -> FetchResult:
-    return FetchResult(url=url, status_code=200, source=_REAL_BODY, strategy="mock_succeed")
-
-
-async def _fail(url: str) -> FetchResult:
-    raise ConnectionError("boom")
 
 
 def test_log_attempt_writes_jsonl(tmp_path, monkeypatch):
@@ -73,44 +60,44 @@ def test_log_attempt_error_entry(tmp_path, monkeypatch):
     assert entry["status_code"] is None
 
 
+def test_log_attempt_enabled_false(tmp_path, monkeypatch):
+    monkeypatch.setenv("FETCHQUEST_LOG_DIR", str(tmp_path))
+    log_attempt(
+        url="https://example.com",
+        strategy="s",
+        params={},
+        outcome="success",
+        duration_ms=0,
+        enabled=False,
+    )
+    log_file = tmp_path / "fetch.log"
+    assert not log_file.exists()
+
+
+def test_log_rotation(tmp_path, monkeypatch):
+    monkeypatch.setenv("FETCHQUEST_LOG_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHQUEST_LOG_MAX_MB", "0")  # 0 MB = always rotate
+    # Write first entry
+    log_attempt(url="https://a.com", strategy="s", params={}, outcome="success", duration_ms=0)
+    assert (tmp_path / "fetch.log").exists()
+    # Write second entry — triggers rotation since max is 0
+    log_attempt(url="https://b.com", strategy="s", params={}, outcome="success", duration_ms=0)
+    assert (tmp_path / "fetch.log").exists()
+    assert (tmp_path / "fetch.log.1").exists()
+    # The backup should have the first entry
+    backup = json.loads((tmp_path / "fetch.log.1").read_text().strip())
+    assert backup["url"] == "https://a.com"
+    # The current log should have the second entry
+    current = json.loads((tmp_path / "fetch.log").read_text().strip())
+    assert current["url"] == "https://b.com"
+
+
 def test_get_strategy_params_annotated():
-    async def my_strategy(url: str) -> FetchResult: ...
+    async def my_strategy(url: str): ...
     my_strategy._fetchquest_params = {"user_agent": "test-ua"}
     assert get_strategy_params(my_strategy) == {"user_agent": "test-ua"}
 
 
 def test_get_strategy_params_unannotated():
-    async def my_strategy(url: str) -> FetchResult: ...
+    async def my_strategy(url: str): ...
     assert get_strategy_params(my_strategy) == {}
-
-
-async def test_fetch_chain_logs_success(tmp_path, monkeypatch):
-    monkeypatch.setenv("FETCHQUEST_LOG_DIR", str(tmp_path))
-    await fetch("https://example.com", chain=[_succeed])
-    log_file = tmp_path / "fetch.log"
-    assert log_file.exists()
-    entry = json.loads(log_file.read_text().strip())
-    assert entry["strategy"] == "_succeed"
-    assert entry["outcome"] == "success"
-    assert entry["status_code"] == 200
-    assert entry["duration_ms"] >= 0
-
-
-async def test_fetch_chain_logs_failure(tmp_path, monkeypatch):
-    monkeypatch.setenv("FETCHQUEST_LOG_DIR", str(tmp_path))
-    await fetch("https://example.com", chain=[_fail])
-    entry = json.loads((tmp_path / "fetch.log").read_text().strip())
-    assert entry["strategy"] == "_fail"
-    assert entry["outcome"] == "error"
-    assert "boom" in entry["error"]
-
-
-async def test_fetch_chain_logs_all_attempts(tmp_path, monkeypatch):
-    monkeypatch.setenv("FETCHQUEST_LOG_DIR", str(tmp_path))
-    await fetch("https://example.com", chain=[_fail, _fail, _succeed])
-    lines = (tmp_path / "fetch.log").read_text().strip().split("\n")
-    assert len(lines) == 3
-    entries = [json.loads(line) for line in lines]
-    assert entries[0]["outcome"] == "error"
-    assert entries[1]["outcome"] == "error"
-    assert entries[2]["outcome"] == "success"

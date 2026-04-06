@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -34,7 +35,43 @@ def extension_from_result(result: FetchResult) -> str:
     return ".html"
 
 
-VALID_FORMATS = {"raw", "markdown"}
+def _sanitize(name: str) -> str:
+    """Sanitize a string for use as a filename."""
+    name = re.sub(r"[^\w\-.]", "-", name)
+    name = re.sub(r"-{2,}", "-", name)
+    return name.strip("-")[:100] or "page"
+
+
+def infer_name(result: FetchResult) -> str:
+    """Infer a filename stem from response headers or URL."""
+    cd = result.headers.get("content-disposition", "")
+    if "filename=" in cd:
+        match = re.search(r'filename="?([^";]+)"?', cd)
+        if match:
+            stem = match.group(1).rsplit(".", 1)[0]
+            if stem:
+                return _sanitize(stem)
+
+    path = urlparse(result.url).path.rstrip("/")
+    segment = path.rsplit("/", 1)[-1] if path else ""
+    if segment:
+        stem = segment.rsplit(".", 1)[0] if "." in segment else segment
+        if stem:
+            return _sanitize(stem)
+
+    return _sanitize(urlparse(result.url).netloc.replace(".", "-"))
+
+
+def _collision_safe(directory: Path, stem: str, ext: str, url: str) -> Path:
+    """Return a path, appending a hash only if the base name already exists."""
+    candidate = directory / (stem + ext)
+    if not candidate.exists():
+        return candidate
+    h = url_hash(url)
+    return directory / (f"{stem}-{h}{ext}")
+
+
+VALID_FORMATS = {"raw", "text"}
 
 
 def save_result(
@@ -42,39 +79,37 @@ def save_result(
     *,
     output_dir: str,
     file_prefix: str = "",
-    formats: tuple[str, ...] = ("raw",),
+    formats: tuple[str, ...] = ("text",),
+    no_groups: bool = False,
 ) -> list[Path]:
-    """Save a FetchResult to auto-named file(s) and return the paths.
+    """Save a FetchResult to file(s) and return the paths.
 
     *formats* controls which files are written:
-      - ``"raw"``      — original fetched content (HTML, JSON, etc.)
-      - ``"markdown"`` — HTML converted to markdown (raises ValueError
-        if the source content is not HTML)
+      - ``"raw"``  — original fetched content (HTML, JSON, etc.)
+      - ``"text"`` — readable text (HTML converted via html2text,
+        plain text passed through, binary raises ValueError)
 
-    Multiple formats may be requested; one file per format is written.
-    Each format is saved in its own subdirectory under *output_dir*.
+    Each format is saved in its own subdirectory under *output_dir*
+    unless *no_groups* is True, in which case all files go directly
+    into *output_dir*.
     """
     dir_path = Path(output_dir)
-
-    h = url_hash(result.url)
-    parts = [p for p in (file_prefix, h) if p]
-    stem = "-".join(parts)
-
+    stem = file_prefix if file_prefix else infer_name(result)
     paths: list[Path] = []
 
     if "raw" in formats:
         ext = extension_from_result(result)
-        fmt_dir = dir_path / "raw"
+        fmt_dir = dir_path if no_groups else dir_path / "raw"
         fmt_dir.mkdir(parents=True, exist_ok=True)
-        src_path = fmt_dir / (stem + ext)
-        src_path.write_text(result.source, encoding="utf-8")
-        paths.append(src_path)
+        out = _collision_safe(fmt_dir, stem, ext, result.url)
+        out.write_text(result.source, encoding="utf-8")
+        paths.append(out)
 
-    if "markdown" in formats:
-        fmt_dir = dir_path / "markdown"
+    if "text" in formats:
+        fmt_dir = dir_path if no_groups else dir_path / "text"
         fmt_dir.mkdir(parents=True, exist_ok=True)
-        md_path = fmt_dir / (stem + ".md")
-        md_path.write_text(result.to_markdown(), encoding="utf-8")
-        paths.append(md_path)
+        out = _collision_safe(fmt_dir, stem, ".md", result.url)
+        out.write_text(result.to_text(), encoding="utf-8")
+        paths.append(out)
 
     return paths

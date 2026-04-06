@@ -5,21 +5,12 @@ Resilient web fetcher with a fallback chain: simple httpx → UA spoofing → Pl
 ## Structure
 
 ```
-src/fetchquest/
-  __init__.py      # public API: fetch()
-  result.py        # FetchResult / FetchError dataclasses
-  strategies.py    # individual fetch strategies
-  fetchers.py      # chain orchestrator
-  fetchlog.py      # JSONL fetch-attempt logging (~/.local/fetchquest/fetch.log)
-  cli.py           # click CLI
-.claude-plugin/
-  plugin.json      # plugin manifest
-  marketplace.json # self-hosted marketplace
-skills/
-  fetch/SKILL.md   # Claude Code skill wrapping the CLI
-tests/
-  test_fetchers.py # chain logic tests (mock strategies, no network)
-  test_fetchlog.py # fetch log tests (tmp dir, no network)
+src/fetchquest/       # strategies, smart chain, result types, CLI, output, logging, report
+docs/                 # CLI specification
+tests/                # unit tests (mock strategies, no network)
+.claude-plugin/       # Claude Code plugin manifest and marketplace
+skills/fetch/         # Claude Code skill wrapping the CLI
+.scratchpad/claude/   # throwaway scripts and temp files (not committed)
 ```
 
 ## Build & dev
@@ -48,33 +39,17 @@ Then use `/fetchquest:fetch <url>` or let Claude auto-invoke the skill.
 
 ## Commits
 
-[Conventional Commits](https://www.conventionalcommits.org/) format: `<type>(<optional scope>): <subject>`
+[Conventional Commits](https://www.conventionalcommits.org/) format: `<type>: <subject>`
 
 Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `style`
 
-- Scopes match top-level directories or logical components; omit for cross-cutting changes
-- No Claude attribution unless Claude helped write code in that commit
-- If Claude helped, add: `Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>`
-
-## Scratchpad
-
-When you need to run exploratory/throwaway scripts, create files under `.scratchpad/claude/` and run them with `uv run python .scratchpad/claude/<script>.py`. Do NOT inline large scripts as bash -c parameters.
-
 ## Testing changes
 
-Always test end-to-end through **both user-facing surfaces**, not just unit tests:
+Always test end-to-end, not just unit tests:
 
 1. **Unit tests**: `uv run pytest -v`
-2. **API**: call `fetch()` / `result.to_markdown()` directly in a `.scratchpad/claude/` script
-3. **CLI**: `uv run fetchquest <URL>` (and with `-f markdown`, `--output-dir`, etc.)
+2. **CLI**: `uv run fetchquest <URL>` (and with `--formats`, `--output`, `--strategy`, etc.)
 
-When verifying output, **read the actual content and check it by meaning** — assert on expected headings, keywords, and structure, not just byte lengths. For example, assert that the markdown contains "Growing your career" rather than just `len(md) > 0`.
+When verifying output, **read the actual content and check it by meaning** — assert on expected headings, keywords, and structure, not just byte lengths.
 
 When changing strategies or the fetch chain, compare outputs across strategies to make sure the chain picks the best result.
-
-## Key conventions
-
-- Async throughout — strategies are `async def(url) -> FetchResult`
-- The chain is pluggable: pass `chain=` to `fetch()` to customize strategy order
-- Tests use mock strategies (no network calls) to test chain logic
-- Playwright must be installed separately: `uv run playwright install chromium`

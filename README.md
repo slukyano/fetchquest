@@ -1,119 +1,132 @@
 # FetchQuest
 
-Resilient web fetcher with a fallback chain. When one method fails, it automatically tries the next:
+The web fetcher that always finds a way.
 
-**simple httpx → UA spoofing → Playwright** (Google cache available as opt-in)
+Automatically tries multiple strategies until one succeeds: plain HTTP, browser-like headers, headless Chromium, and optionally Google's web cache. Detects JS-rendered pages and escalates to a real browser when needed.
 
-## Install
+## Prerequisites
 
-Requires Python 3.14+.
+- [uv](https://docs.astral.sh/uv/) (recommended package manager)
+- Python 3.14+
+- Playwright Chromium (one-time install):
+  ```bash
+  uvx playwright install chromium
+  ```
 
-### Run anywhere with uvx (no install)
+## Quick start
 
-```bash
-uvx --from git+https://github.com/slukyano/fetchquest fetchquest https://example.com
-```
-
-For the Playwright strategy, install Chromium once per machine:
-
-```bash
-uvx playwright install chromium
-```
-
-### From source
+### CLI
 
 ```bash
-uv sync --all-groups
-uv run playwright install chromium
-```
-
-## CLI usage
-
-```bash
-# with uvx
+# Fetch a page as readable text
 uvx --from git+https://github.com/slukyano/fetchquest fetchquest https://example.com
 
-# from source
-uv run fetchquest https://example.com
+# Save both raw HTML and text to a directory
+uvx --from git+https://github.com/slukyano/fetchquest fetchquest https://example.com --output pages/ --formats raw,text
+
+# Bulk fetch from a file
+uvx --from git+https://github.com/slukyano/fetchquest fetchquest --input urls.txt --output data/
 ```
 
-Options:
+### Claude Code plugin
 
-| Flag | Description |
-|------|-------------|
-| `-v`, `--verbose` | Debug logging, shows which strategy succeeded |
-| `-o`, `--output FILE` | Write body to a file instead of stdout |
-| `--output-dir DIR` | Save to an auto-named file in this directory (file mode) |
-| `--file-prefix PREFIX` | Descriptive prefix for the auto-named file |
-| `--headers` | Print response headers to stderr |
-| `--cache` | Include Google web cache as a fallback strategy |
-
-## Library usage
-
-```python
-import asyncio
-from fetchquest import fetch
-
-result = asyncio.run(fetch("https://example.com"))
-
-if result.ok:
-    print(result.body)
-    print(result.strategy)   # which strategy succeeded
-    print(result.status_code)
-    print(result.headers)
-```
-
-### Custom strategy chain
-
-```python
-from fetchquest.fetchers import fetch
-from fetchquest.strategies import simple_request, playwright_request
-
-result = await fetch(url, chain=[simple_request, playwright_request])
-```
-
-## Strategies
-
-| # | Strategy | How it works |
-|---|----------|--------------|
-| 1 | `simple_request` | Plain `httpx` GET with default headers |
-| 2 | `ua_spoof_request` | `httpx` GET with browser-like `User-Agent` and headers |
-| 3 | `playwright_request` | Full headless Chromium via Playwright (waits for network idle) |
-| 4 | `google_cache_request` | Fetches Google's cached version of the page (**opt-in**: `--cache`) |
-
-Each strategy returns a `FetchResult` on success or raises on failure. The chain orchestrator collects all errors and returns a `FetchError` if every strategy fails.
-
-## Claude Code plugin
-
-FetchQuest is a [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code/plugins) that provides a `/fetchquest:fetch` skill for fetching web pages.
+FetchQuest is a [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code/plugins) that acts as a reliable replacement for WebFetch. Install it once and Claude will use it automatically when WebFetch fails, pages are JS-rendered, or raw HTML needs to be preserved.
 
 ```bash
-# install the plugin
 claude plugin marketplace add slukyano/fetchquest
 claude plugin install fetchquest@fetchquest
 ```
 
-Then use `/fetchquest:fetch <url>` in any project, or let Claude auto-invoke the skill when it needs to fetch a page.
+## How it works
+
+Many websites block simple HTTP requests — returning 403s, CAPTCHAs, or empty JS shells instead of content. FetchQuest handles this automatically with a **smart strategy chain**:
+
+1. **Try a plain request.** Fast and lightweight. Works for most pages.
+2. **Try with browser-like headers.** Spoofs a real browser's User-Agent and security headers. Gets past basic bot detection.
+3. **Check for JS shells.** If the response is HTML but has no visible text (just `<div id="root">` and script tags), the page is a single-page app that needs JavaScript to render.
+4. **Fall back to headless Chromium.** Launches a real browser via Playwright, waits for the page to render, and returns the fully-loaded HTML.
+
+Google's web cache is available as an optional last resort (`--strategy smart-cache`).
+
+Each strategy retries on transient errors (429, 503, timeouts) with exponential backoff before giving up.
+
+## CLI reference
+
+### Strategies
+
+| Strategy | Behavior |
+|----------|----------|
+| `smart` (default) | Try simple → ua-spoof; detect JS shells and fall back to Playwright |
+| `smart-cache` | Same as smart, plus Google cache as last resort |
+| `simple` | Plain httpx GET |
+| `ua-spoof` | httpx GET with browser-like headers |
+| `playwright` | Headless Chromium |
+| `cache` | Google web cache |
+
+### Formats
+
+| Format | Behavior |
+|--------|----------|
+| `text` (default) | HTML → readable text via html2text; plain text/JSON → pass through; binary → error |
+| `raw` | Original response body as-is |
+
+### Options
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--strategy` | `smart` | Fetch strategy |
+| `--formats` | `text` | Comma-separated: `raw`, `text`, or `raw,text` |
+| `--output DIR` | — | Save to directory (required for multi-URL or multi-format) |
+| `--file-prefix` | — | Prefix for auto-named file (single URL only) |
+| `--input FILE` | — | Read URLs from file (`-` for stdin); per-line: `<url> [prefix]` |
+| `--no-groups` | off | All files in output dir instead of per-format subdirs |
+| `--no-report` | off | Skip writing `report.md` |
+| `--plain-http` | `upgrade` | Handle `http://` URLs: `upgrade`, `allow`, or `deny` |
+| `--max-redirects` | `10` | Maximum redirects to follow |
+| `--timeout` | `30` | Request timeout in seconds per strategy attempt |
+| `--retries` | `2` | Max retries per strategy on transient errors |
+| `--backoff` | `1.0` | Initial backoff delay in seconds (doubles each retry) |
+| `--no-log` | off | Disable fetch logging |
+| `-v` | off | Log strategy decisions to stderr |
+
+### Examples
+
+```bash
+# Readable text to stdout
+fetchquest https://example.com
+
+# Raw HTML to stdout
+fetchquest https://example.com --formats raw
+
+# Save to a specific file
+fetchquest https://example.com > page.md
+
+# Save both formats with a prefix
+fetchquest https://example.com --output pages/ --formats raw,text --file-prefix pricing
+
+# Force Playwright
+fetchquest https://example.com --strategy playwright
+
+# Bulk fetch with cache fallback
+fetchquest --input urls.txt --output data/ --formats raw,text --strategy smart-cache
+
+# Pipe URLs inline
+cat <<EOF | fetchquest --input - --output data/
+https://example.com/a page-a
+https://example.com/b page-b
+EOF
+```
 
 ## Fetch log
 
-Every fetch attempt is logged to `~/.local/fetchquest/fetch.log` as JSONL. Each entry records the strategy, its parameters, the URL, outcome, HTTP status, error details, and duration in milliseconds.
-
-```bash
-cat ~/.local/fetchquest/fetch.log | python -m json.tool --no-ensure-ascii
-```
-
-Override the log directory with `FETCHQUEST_LOG_DIR`:
-
-```bash
-FETCHQUEST_LOG_DIR=/tmp/fq-logs fetchquest https://example.com
-```
+Every fetch attempt is logged to `~/.local/fetchquest/fetch.log` as JSONL. Log rotates at 50 MB (configurable via `FETCHQUEST_LOG_MAX_MB`). Override the directory with `FETCHQUEST_LOG_DIR`. Disable per-run with `--no-log`.
 
 ## Development
 
 ```bash
-uv run pytest -v          # run tests
-uv run ruff check .       # lint
+uv sync --all-groups          # install deps
+uv run pytest -v              # run tests
+uv run ruff check .           # lint
 ```
 
-Tests use mock strategies with no network calls.
+Tests use mock strategies with no network calls. See `docs/cli-spec.md` for the full specification.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from fetchquest.output import extension_from_result, save_result, url_hash
+from fetchquest.output import extension_from_result, infer_name, save_result, url_hash
 from fetchquest.result import FetchResult
 
 
@@ -64,48 +64,79 @@ def test_extension_content_type_wins_over_url():
     assert extension_from_result(r) == ".json"
 
 
+# --- infer_name ---
+
+def test_infer_name_from_url_path():
+    r = _result(url="https://example.com/pricing")
+    assert infer_name(r) == "pricing"
+
+
+def test_infer_name_from_url_with_extension():
+    r = _result(url="https://example.com/data.csv")
+    assert infer_name(r) == "data"
+
+
+def test_infer_name_from_domain():
+    r = _result(url="https://example.com/")
+    assert infer_name(r) == "example-com"
+
+
+def test_infer_name_from_content_disposition():
+    r = _result(headers={"content-disposition": 'attachment; filename="report.pdf"'})
+    assert infer_name(r) == "report"
+
+
 # --- save_result ---
 
 def test_save_result_creates_file(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="my-page")
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="my-page", formats=("raw",))
     assert len(paths) == 1
     assert paths[0].exists()
     assert paths[0].read_text() == r.source
     assert paths[0].parent == tmp_path / "raw"
 
 
-def test_save_result_filename_format(tmp_path):
+def test_save_result_filename_without_hash(tmp_path):
+    """Without collision, no hash in filename."""
     r = _result()
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="test")
-    h = url_hash(r.url)
-    assert paths[0].name == f"test-{h}.html"
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="test", formats=("raw",))
+    assert paths[0].name == "test.html"
 
 
-def test_save_result_no_prefix(tmp_path):
-    r = _result()
-    paths = save_result(r, output_dir=str(tmp_path))
-    h = url_hash(r.url)
-    assert paths[0].name == f"{h}.html"
+def test_save_result_collision_adds_hash(tmp_path):
+    """Second save with same prefix gets hash appended."""
+    r1 = _result(url="https://a.com")
+    r2 = _result(url="https://b.com")
+    save_result(r1, output_dir=str(tmp_path), file_prefix="page", formats=("raw",))
+    paths = save_result(r2, output_dir=str(tmp_path), file_prefix="page", formats=("raw",))
+    h = url_hash("https://b.com")
+    assert paths[0].name == f"page-{h}.html"
+
+
+def test_save_result_no_prefix_infers_name(tmp_path):
+    r = _result(url="https://example.com/pricing")
+    paths = save_result(r, output_dir=str(tmp_path), formats=("raw",))
+    assert paths[0].name == "pricing.html"
 
 
 def test_save_result_creates_dir(tmp_path):
     nested = tmp_path / "a" / "b"
     r = _result()
-    paths = save_result(r, output_dir=str(nested), file_prefix="x")
+    paths = save_result(r, output_dir=str(nested), file_prefix="x", formats=("raw",))
     assert paths[0].exists()
     assert paths[0].parent == nested / "raw"
 
 
 def test_save_result_json_extension(tmp_path):
     r = _result(headers={"content-type": "application/json"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="api")
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="api", formats=("raw",))
     assert paths[0].suffix == ".json"
 
 
 def test_save_result_both_formats(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "markdown"))
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text"))
     assert len(paths) == 2
     assert paths[0].suffix == ".html"
     assert paths[1].suffix == ".md"
@@ -114,15 +145,28 @@ def test_save_result_both_formats(tmp_path):
     assert "hello" in paths[1].read_text()
 
 
-def test_save_result_markdown_only(tmp_path):
+def test_save_result_text_only(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("markdown",))
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("text",))
     assert len(paths) == 1
     assert paths[0].suffix == ".md"
     assert "hello" in paths[0].read_text()
 
 
-def test_save_result_markdown_rejects_non_html(tmp_path):
+def test_save_result_text_rejects_binary(tmp_path):
+    r = _result(headers={"content-type": "image/png"}, source="binary data")
+    with pytest.raises(ValueError, match="cannot convert"):
+        save_result(r, output_dir=str(tmp_path), formats=("text",))
+
+
+def test_save_result_text_passes_through_json(tmp_path):
     r = _result(headers={"content-type": "application/json"}, source='{"key": "value"}')
-    with pytest.raises(ValueError, match="not HTML"):
-        save_result(r, output_dir=str(tmp_path), formats=("markdown",))
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="api", formats=("text",))
+    assert paths[0].read_text() == '{"key": "value"}'
+
+
+def test_save_result_no_groups(tmp_path):
+    r = _result(headers={"content-type": "text/html"})
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text"), no_groups=True)
+    assert len(paths) == 2
+    assert all(p.parent == tmp_path for p in paths)

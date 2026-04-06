@@ -1,39 +1,38 @@
-"""Fetch chain — tries strategies in order until one succeeds."""
+"""Fetch chain — smart strategy selection and orchestration."""
 
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
-from typing import Callable, Awaitable
 
 from fetchquest.fetchlog import get_strategy_params, log_attempt, timed
 from fetchquest.result import FetchResult, FetchError
 from fetchquest.strategies import (
-    simple_request,
-    ua_spoof_request,
-    playwright_request,
-    google_cache_request,
+    Strategy,
+    FetchConfig,
+    DEFAULT_CONFIG,
+    make_simple,
+    make_ua_spoof,
+    make_playwright,
+    make_cache,
+    _with_retry,
 )
 
 log = logging.getLogger("fetchquest")
 
-Strategy = Callable[[str], Awaitable[FetchResult]]
-
-DEFAULT_CHAIN: Sequence[Strategy] = [
-    simple_request,
-    ua_spoof_request,
-    playwright_request,
-]
-
-
-_RENDERED_SKIP = frozenset({"playwright", "google_cache"})
 _MIN_VISIBLE_TEXT = 50
+
+# Map CLI strategy names to factory functions
+_STRATEGY_MAP: dict[str, type] = {
+    "simple": make_simple,
+    "ua-spoof": make_ua_spoof,
+    "playwright": make_playwright,
+    "cache": make_cache,
+}
 
 
 def _looks_rendered(body: str) -> bool:
     """Return False if the HTML body looks like an unrendered JS shell."""
-    # Extract <body> content if present, so <head> meta tags don't inflate the count
     m = re.search(r"<body[^>]*>(.*)</body>", body, flags=re.DOTALL | re.IGNORECASE)
     text = m.group(1) if m else body
     stripped = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", text, flags=re.DOTALL | re.IGNORECASE)
@@ -42,31 +41,127 @@ def _looks_rendered(body: str) -> bool:
     return len(stripped) >= _MIN_VISIBLE_TEXT
 
 
+async def _try_strategy(
+    strategy: Strategy,
+    url: str,
+    config: FetchConfig,
+    *,
+    no_log: bool,
+) -> FetchResult | Exception:
+    """Run a strategy with retry. Return FetchResult or the exception."""
+    name = strategy.__name__
+    params = get_strategy_params(strategy)
+    with timed() as t:
+        try:
+            result = await _with_retry(strategy, url, config)
+            log_attempt(
+                url=url, strategy=name, params=params,
+                outcome="success" if result.status_code == 200 else "non_200",
+                status_code=result.status_code, duration_ms=t.ms,
+                enabled=not no_log,
+            )
+            return result
+        except Exception as exc:
+            log.warning("[%s] failed: %s", name, exc)
+            log_attempt(
+                url=url, strategy=name, params=params,
+                outcome="error", error=f"{type(exc).__name__}: {exc}",
+                duration_ms=t.ms, enabled=not no_log,
+            )
+            return exc
+
+
+async def _smart_chain(
+    url: str,
+    *,
+    config: FetchConfig,
+    with_cache: bool,
+    no_log: bool,
+) -> FetchResult | FetchError:
+    """Smart chain: simple → ua-spoof → (optional cache), with JS shell detection."""
+    errors: list[tuple[str, Exception]] = []
+    winning: FetchResult | None = None
+
+    # Step 1: Try simple
+    simple = make_simple(config)
+    result = await _try_strategy(simple, url, config, no_log=no_log)
+    if isinstance(result, FetchResult) and result.status_code == 200:
+        winning = result
+    else:
+        if isinstance(result, Exception):
+            errors.append(("simple", result))
+        elif isinstance(result, FetchResult):
+            errors.append(("simple", RuntimeError(f"HTTP {result.status_code}")))
+
+        # Step 1b: Try ua-spoof
+        ua = make_ua_spoof(config)
+        result = await _try_strategy(ua, url, config, no_log=no_log)
+        if isinstance(result, FetchResult) and result.status_code == 200:
+            winning = result
+        else:
+            if isinstance(result, Exception):
+                errors.append(("ua_spoof", result))
+            elif isinstance(result, FetchResult):
+                errors.append(("ua_spoof", RuntimeError(f"HTTP {result.status_code}")))
+
+    # Step 2: No 200 from either
+    if winning is None:
+        if with_cache:
+            cache = make_cache(config)
+            result = await _try_strategy(cache, url, config, no_log=no_log)
+            if isinstance(result, FetchResult) and result.status_code == 200:
+                return result
+            if isinstance(result, Exception):
+                errors.append(("cache", result))
+            elif isinstance(result, FetchResult):
+                errors.append(("cache", RuntimeError(f"HTTP {result.status_code}")))
+        return FetchError(url=url, errors=errors)
+
+    # Step 3: Got 200
+    if not winning.is_html:
+        return winning
+
+    if _looks_rendered(winning.source):
+        return winning
+
+    # Step 3c: JS shell — fall back to playwright
+    log.info("[smart] JS shell detected, falling back to playwright")
+    if not no_log:
+        log_attempt(
+            url=url, strategy=winning.strategy, params={},
+            outcome="unrendered_js", status_code=200, duration_ms=0,
+        )
+    pw = make_playwright(config)
+    result = await _try_strategy(pw, url, config, no_log=no_log)
+    if isinstance(result, FetchResult):
+        return result
+    errors.append(("playwright", result))
+    return FetchError(url=url, errors=errors)
+
+
 async def fetch(
     url: str,
     *,
-    chain: Sequence[Strategy] = DEFAULT_CHAIN,
+    strategy: str = "smart",
+    config: FetchConfig = DEFAULT_CONFIG,
+    no_log: bool = False,
 ) -> FetchResult | FetchError:
-    """Try each strategy in order; return the first success or all errors."""
-    errors: list[tuple[str, Exception]] = []
+    """Fetch a URL using the specified strategy.
 
-    for strategy in chain:
-        name = strategy.__name__
-        params = get_strategy_params(strategy)
-        with timed() as t:
-            try:
-                result = await strategy(url)
-                if result.strategy not in _RENDERED_SKIP and not _looks_rendered(result.source):
-                    log.warning("[%s] looks like unrendered JS shell, continuing", name)
-                    log_attempt(url=url, strategy=name, params=params, outcome="unrendered_js", status_code=result.status_code, duration_ms=t.ms)
-                    errors.append((name, RuntimeError("unrendered JS shell")))
-                    continue
-                log.info("[%s] success (status %d)", name, result.status_code)
-                log_attempt(url=url, strategy=name, params=params, outcome="success", status_code=result.status_code, duration_ms=t.ms)
-                return result
-            except Exception as exc:
-                log.warning("[%s] failed: %s", name, exc)
-                log_attempt(url=url, strategy=name, params=params, outcome="error", error=f"{type(exc).__name__}: {exc}", duration_ms=t.ms)
-                errors.append((name, exc))
+    For 'smart' and 'smart-cache', runs the smart chain with fallback logic.
+    For individual strategies, runs that one strategy directly.
+    """
+    if strategy == "smart":
+        return await _smart_chain(url, config=config, with_cache=False, no_log=no_log)
+    if strategy == "smart-cache":
+        return await _smart_chain(url, config=config, with_cache=True, no_log=no_log)
 
-    return FetchError(url=url, errors=errors)
+    factory = _STRATEGY_MAP.get(strategy)
+    if factory is None:
+        return FetchError(url=url, errors=[("fetch", ValueError(f"unknown strategy: {strategy}"))])
+
+    strat = factory(config)
+    result = await _try_strategy(strat, url, config, no_log=no_log)
+    if isinstance(result, Exception):
+        return FetchError(url=url, errors=[(strategy, result)])
+    return result

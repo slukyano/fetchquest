@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import html2text
 
 _HTML_CONTENT_TYPES = {"text/html", "application/xhtml+xml"}
+_TEXT_LIKE_TYPES = {"application/json", "application/xml", "application/xhtml+xml"}
 
 
 def _make_converter() -> html2text.HTML2Text:
@@ -46,16 +47,39 @@ class FetchResult:
             return stripped.startswith("<!") or stripped.startswith("<html")
         return False
 
-    def to_markdown(self) -> str:
-        """Convert HTML source to markdown.
+    @property
+    def is_text_like(self) -> bool:
+        """True for text/*, application/json, application/xml, etc."""
+        mime = self.content_type
+        if mime.startswith("text/"):
+            return True
+        return mime in _TEXT_LIKE_TYPES
 
-        Raises ValueError if the source content is not HTML.
+    @property
+    def is_binary(self) -> bool:
+        """True for known non-text content types (images, PDFs, etc.)."""
+        mime = self.content_type
+        if not mime:
+            return False
+        return not self.is_html and not self.is_text_like
+
+    def to_text(self) -> str:
+        """Convert to readable text.
+
+        HTML is converted via html2text. Plain text, JSON, XML are passed
+        through as-is. Binary content types raise ValueError.
         """
-        if not self.is_html:
+        if self.is_html:
+            return _make_converter().handle(self.source).strip()
+        if self.is_binary:
             raise ValueError(
-                f"Cannot convert to markdown: source is {self.content_type or 'unknown'}, not HTML"
+                f"cannot convert `{self.content_type}` to text"
             )
-        return _make_converter().handle(self.source).strip()
+        return self.source
+
+    def to_markdown(self) -> str:
+        """Alias for to_text() (backward compat)."""
+        return self.to_text()
 
 
 @dataclass

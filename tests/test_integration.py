@@ -35,10 +35,10 @@ async def test_hard_url_fetched_successfully(url: str, expected_substr: str):
 
 
 @pytest.mark.parametrize("url,_expected", HARD_URLS, ids=[u for u, _ in HARD_URLS])
-async def test_simple_request_fails_for_hard_url(url: str, _expected: str):
-    """Verify these URLs actually reject a plain httpx GET (validating our test list)."""
-    with pytest.raises(Exception):
-        await simple_request(url)
+async def test_simple_request_blocked_for_hard_url(url: str, _expected: str):
+    """Verify these URLs reject a plain httpx GET (validating our test list)."""
+    result = await simple_request(url)
+    assert not result.ok, f"simple_request unexpectedly succeeded with {result.status_code}"
 
 
 @pytest.mark.parametrize("url,expected_substr", JS_SHELL_URLS, ids=[u for u, _ in JS_SHELL_URLS])
