@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import html2text
+import trafilatura
 
 _HTML_CONTENT_TYPES = {"text/html", "application/xhtml+xml"}
 _TEXT_LIKE_TYPES = {"application/json", "application/xml", "application/xhtml+xml"}
@@ -74,6 +75,27 @@ class FetchResult:
         if self.is_binary:
             raise ValueError(
                 f"cannot convert `{self.content_type}` to text"
+            )
+        return self.source
+
+    def to_text_trim(self) -> str:
+        """Convert to trimmed readable text.
+
+        HTML is processed via trafilatura to extract main content,
+        stripping boilerplate (nav, footer, ads, etc.). Non-HTML text
+        is passed through. Binary content types raise ValueError.
+        """
+        if self.is_html:
+            result = trafilatura.extract(
+                self.source,
+                output_format="markdown",
+                include_links=True,
+                include_tables=True,
+            )
+            return result.strip() if result else ""
+        if self.is_binary:
+            raise ValueError(
+                f"cannot convert `{self.content_type}` to text-trim"
             )
         return self.source
 

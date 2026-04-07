@@ -117,6 +117,12 @@ async def _async_main(
                 except ValueError as exc:
                     click.echo(f"Error: {exc}", err=True)
                     return 1
+            elif fmt == "text-trim":
+                try:
+                    click.echo(result.to_text_trim())
+                except ValueError as exc:
+                    click.echo(f"Error: {exc}", err=True)
+                    return 1
             else:
                 click.echo(result.source)
             records.append(FetchRecord(url=url, strategy=result.strategy))
@@ -146,7 +152,7 @@ async def _async_main(
 @click.option("--strategy", type=click.Choice(_STRATEGIES), default="smart",
               help="Fetch strategy.")
 @click.option("--formats", default="text",
-              help="Comma-separated formats: raw, text, or raw,text.")
+              help="Comma-separated formats: raw, text, text-trim.")
 @click.option("--output", "output_dir", type=click.Path(), default=None,
               help="Output directory.")
 @click.option("--file-prefix", default=None,

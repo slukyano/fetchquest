@@ -65,22 +65,22 @@ When a non-smart strategy is selected, only that one strategy runs. No chain, no
 
 ## Formats
 
-Two output formats are available: `raw` and `text`.
+Three output formats are available: `raw`, `text`, and `text-trim`.
 
-| Content-Type | `raw` | `text` |
-|---|---|---|
-| HTML | Original HTML | Converted to readable text via html2text |
-| Plain text, JSON, XML | Original content | Passed through as-is (already readable) |
-| Binary (PDF, images, etc.) | Original bytes | **Error**: "cannot convert `<type>` to text" |
+| Content-Type | `raw` | `text` | `text-trim` |
+|---|---|---|---|
+| HTML | Original HTML | Converted to readable text via html2text | Main content extracted via trafilatura (strips nav, footer, ads, boilerplate) |
+| Plain text, JSON, XML | Original content | Passed through as-is (already readable) | Passed through as-is |
+| Binary (PDF, images, etc.) | Original bytes | **Error** | **Error** |
 
-`text` is the default format.
+`text` is the default format. `text-trim` is useful when you want only the article/main content without surrounding boilerplate.
 
 ## Options
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--strategy` | `smart` | Strategy to use (see above) |
-| `--formats` | `text` | Comma-separated list of formats: `raw`, `text`, or `raw,text` |
+| `--formats` | `text` | Comma-separated list of formats: `raw`, `text`, `text-trim` |
 | `--output DIR` | (none) | Output directory; each format gets a subdirectory (`DIR/raw/`, `DIR/text/`) |
 | `--file-prefix PREFIX` | (none) | Prefix for auto-named file (single URL only; requires `--output`) |
 | `--input FILE` | (none) | Read URLs from file (`-` for stdin); per-line format: `<url> [prefix]` |
@@ -102,13 +102,14 @@ Two output formats are available: `raw` and `text`.
 
 **With `--output DIR`** (file mode):
 - Required when using `--input` or requesting multiple formats.
-- Each format gets its own subdirectory: `DIR/raw/`, `DIR/text/`. With `--no-groups`, all files go directly into `DIR/`.
+- Each format gets its own subdirectory: `DIR/raw/`, `DIR/text/`, `DIR/text-trim/`. With `--no-groups`, all files go directly into `DIR/`.
 - File naming:
   - **With explicit prefix** (`--file-prefix` or per-line prefix in input file): `<prefix>.<ext>`. If a file with that name already exists, append a hash: `<prefix>-<hash>.<ext>`.
   - **Without prefix** (inferred from URL / response headers): `<name>.<ext>`. If a file with that name already exists, append a hash: `<name>-<hash>.<ext>`.
   - `<hash>` is a short SHA256 of the URL, appended only to resolve collisions.
 - `<ext>` for `raw`: inferred from Content-Type (e.g., `.html`, `.json`), falling back to URL path, falling back to `.html`.
 - `<ext>` for `text`: always `.md`.
+  - `<ext>` for `text-trim`: always `.md`.
 - Prints saved file paths to stdout (one per line).
 - Creates directories as needed.
 - Writes `DIR/report.md` after all fetches complete (unless `--no-report`).

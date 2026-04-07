@@ -165,6 +165,36 @@ def test_save_result_text_passes_through_json(tmp_path):
     assert paths[0].read_text() == '{"key": "value"}'
 
 
+def test_save_result_text_trim_format(tmp_path):
+    html = "<html><body><nav>Menu</nav><article><h1>Title</h1><p>Main content here.</p></article><footer>Footer</footer></body></html>"
+    r = _result(headers={"content-type": "text/html"}, source=html)
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("text-trim",))
+    assert len(paths) == 1
+    assert paths[0].suffix == ".md"
+    assert paths[0].parent == tmp_path / "text-trim"
+
+
+def test_save_result_text_trim_rejects_binary(tmp_path):
+    r = _result(headers={"content-type": "image/png"}, source="binary data")
+    with pytest.raises(ValueError, match="cannot convert"):
+        save_result(r, output_dir=str(tmp_path), formats=("text-trim",))
+
+
+def test_save_result_text_trim_passes_through_json(tmp_path):
+    r = _result(headers={"content-type": "application/json"}, source='{"key": "value"}')
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="api", formats=("text-trim",))
+    assert paths[0].read_text() == '{"key": "value"}'
+
+
+def test_save_result_all_three_formats(tmp_path):
+    r = _result(headers={"content-type": "text/html"})
+    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text", "text-trim"))
+    assert len(paths) == 3
+    assert paths[0].parent == tmp_path / "raw"
+    assert paths[1].parent == tmp_path / "text"
+    assert paths[2].parent == tmp_path / "text-trim"
+
+
 def test_save_result_no_groups(tmp_path):
     r = _result(headers={"content-type": "text/html"})
     paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text"), no_groups=True)

@@ -71,7 +71,7 @@ def _collision_safe(directory: Path, stem: str, ext: str, url: str) -> Path:
     return directory / (f"{stem}-{h}{ext}")
 
 
-VALID_FORMATS = {"raw", "text"}
+VALID_FORMATS = {"raw", "text", "text-trim"}
 
 
 def save_result(
@@ -110,6 +110,13 @@ def save_result(
         fmt_dir.mkdir(parents=True, exist_ok=True)
         out = _collision_safe(fmt_dir, stem, ".md", result.url)
         out.write_text(result.to_text(), encoding="utf-8")
+        paths.append(out)
+
+    if "text-trim" in formats:
+        fmt_dir = dir_path if no_groups else dir_path / "text-trim"
+        fmt_dir.mkdir(parents=True, exist_ok=True)
+        out = _collision_safe(fmt_dir, stem, ".md", result.url)
+        out.write_text(result.to_text_trim(), encoding="utf-8")
         paths.append(out)
 
     return paths
