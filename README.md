@@ -84,6 +84,7 @@ Each strategy retries on transient errors (429, 503, timeouts) with exponential 
 | `--plain-http` | `upgrade` | Handle `http://` URLs: `upgrade`, `allow`, or `deny` |
 | `--max-redirects` | `10` | Maximum redirects to follow |
 | `--timeout` | `30` | Request timeout in seconds per strategy attempt |
+| `--wait-for-selector CSS` | — | With Playwright, wait for a CSS selector before capturing HTML |
 | `--retries` | `2` | Max retries per strategy on transient errors |
 | `--backoff` | `1.0` | Initial backoff delay in seconds (doubles each retry) |
 | `--no-log` | off | Disable fetch logging |
@@ -106,6 +107,9 @@ fetchquest https://example.com --output pages/ --formats raw,text --file-prefix 
 
 # Force Playwright
 fetchquest https://example.com --strategy playwright
+
+# Wait for JavaScript-rendered content
+fetchquest https://example.com --strategy playwright --wait-for-selector '#results tr'
 
 # Bulk fetch with cache fallback
 fetchquest --input urls.txt --output data/ --formats raw,text --strategy smart-cache

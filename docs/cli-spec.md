@@ -89,6 +89,7 @@ Three output formats are available: `raw`, `text`, and `text-trim`.
 | `--plain-http` | `upgrade` | Plain HTTP handling: `upgrade`, `allow`, or `deny` |
 | `--max-redirects` | `10` | Maximum redirects to follow (0 = disable) |
 | `--timeout` | `30` | Total request timeout in seconds (per strategy attempt) |
+| `--wait-for-selector CSS` | (none) | When Playwright runs, require this CSS selector before capturing rendered HTML |
 | `--retries` | `2` | Max retry attempts per strategy on transient errors |
 | `--backoff` | `1.0` | Initial backoff delay in seconds (doubles each retry) |
 | `--no-log` | off | Disable fetch logging for this invocation |
@@ -174,8 +175,15 @@ Redirect chains are followed across all httpx-based strategies (simple, ua-spoof
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--timeout` | `30` | Request timeout in seconds (applies to each strategy attempt, not the entire chain) |
+| `--wait-for-selector CSS` | — | When Playwright runs, require this CSS selector before capturing the rendered HTML |
 
-Playwright uses `--timeout` as its `page.goto()` timeout.
+Playwright shares `--timeout` across navigation and `--wait-for-selector`. If
+the selector does not appear in the time left after navigation, the fetch fails
+and the error names the unmet selector. Without this option, Playwright retains
+its existing behavior and captures after `networkidle`.
+
+With `-v`, Playwright also reports browser console errors, uncaught page
+exceptions, and failed browser requests.
 
 ### Retry and backoff
 

@@ -6,9 +6,9 @@ import asyncio
 import functools
 import logging
 import ssl
+import time
 from dataclasses import dataclass
-from typing import Callable, Awaitable
-from urllib.parse import quote
+from typing import Awaitable, Callable
 
 import certifi
 import httpx
@@ -69,6 +69,7 @@ class FetchConfig:
     max_redirects: int = 10
     retries: int = 2
     backoff: float = 1.0
+    wait_for_selector: str | None = None
 
 
 DEFAULT_CONFIG = FetchConfig()
@@ -170,22 +171,53 @@ def make_ua_spoof(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
 
 def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
     """Create a headless Chromium strategy with browser UA."""
-    @_with_params(browser="chromium", headless=True, wait_until="networkidle")
+    @_with_params(
+        browser="chromium",
+        headless=True,
+        wait_until="networkidle",
+        wait_for_selector=config.wait_for_selector,
+    )
     async def playwright_request(url: str) -> FetchResult:
         log.info("[playwright] fetching %s", url)
+        from playwright.async_api import TimeoutError as PlaywrightTimeoutError
         from playwright.async_api import async_playwright
+
+        def remaining_timeout_ms(deadline: float, *, selector: str) -> int:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError(
+                    f"Playwright render condition not met within "
+                    f"{config.timeout:g}s: selector {selector!r}"
+                )
+            return max(1, int(remaining * 1000))
+
+        def log_console_error(message) -> None:
+            if message.type == "error":
+                log.debug("[playwright] console error: %s", message.text)
+
+        def log_page_error(error) -> None:
+            log.debug("[playwright] uncaught page exception: %s", error)
+
+        def log_failed_request(request) -> None:
+            log.debug(
+                "[playwright] request failed: %s %s (%s)",
+                request.method,
+                request.url,
+                request.failure or "unknown error",
+            )
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)
             try:
                 ctx = await browser.new_context(
                     user_agent=_BROWSER_UA,
-                    extra_http_headers={
-                        k: v for k, v in _BROWSER_HEADERS.items()
-                        if k.lower() != "user-agent"
-                    },
+                    locale="en-US",
                 )
                 page = await ctx.new_page()
+                page.on("console", log_console_error)
+                page.on("pageerror", log_page_error)
+                page.on("requestfailed", log_failed_request)
+                deadline = time.monotonic() + config.timeout
                 resp = await page.goto(
                     url,
                     wait_until="networkidle",
@@ -193,6 +225,22 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 )
                 if resp is None:
                     raise RuntimeError(f"Playwright returned no response for {url}")
+                if config.wait_for_selector is not None:
+                    selector = config.wait_for_selector
+                    log.info("[playwright] waiting for selector %r", selector)
+                    try:
+                        await page.wait_for_selector(
+                            selector,
+                            timeout=remaining_timeout_ms(
+                                deadline,
+                                selector=selector,
+                            ),
+                        )
+                    except PlaywrightTimeoutError as exc:
+                        raise RuntimeError(
+                            f"Playwright render condition not met within "
+                            f"{config.timeout:g}s: selector {selector!r}"
+                        ) from exc
                 body = await page.content()
                 return FetchResult(
                     url=url,

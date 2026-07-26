@@ -169,6 +169,8 @@ async def _async_main(
               help="Maximum redirects to follow.")
 @click.option("--timeout", type=float, default=30,
               help="Request timeout in seconds (per strategy attempt).")
+@click.option("--wait-for-selector", default=None,
+              help="Playwright CSS selector that must appear before capture.")
 @click.option("--retries", type=int, default=2,
               help="Max retries per strategy on transient errors.")
 @click.option("--backoff", type=float, default=1.0,
@@ -188,6 +190,7 @@ def main(
     plain_http: str,
     max_redirects: int,
     timeout: float,
+    wait_for_selector: str | None,
     retries: int,
     backoff: float,
     verbose: bool,
@@ -236,6 +239,7 @@ def main(
         max_redirects=max_redirects,
         retries=retries,
         backoff=backoff,
+        wait_for_selector=wait_for_selector,
     )
 
     # Logging
