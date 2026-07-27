@@ -22,11 +22,15 @@ _NON_HTML = '{"key": "value"}'
 _CONFIG = FetchConfig(retries=0)
 
 
-def _make_result(strategy="mock", source=_REAL_BODY, status=200, headers=None, content_type="text/html"):
+def _make_result(
+    strategy="mock", source=_REAL_BODY, status=200, headers=None, content_type="text/html"
+):
     h = {"content-type": content_type}
     if headers:
         h.update(headers)
-    return FetchResult(url="https://example.com", status_code=status, source=source, strategy=strategy, headers=h)
+    return FetchResult(
+        url="https://example.com", status_code=status, source=source, strategy=strategy, headers=h
+    )
 
 
 def _mock_factory(result):
@@ -37,6 +41,7 @@ def _mock_factory(result):
 
     def factory(config=None):
         return mock_strategy
+
     return factory
 
 
@@ -48,6 +53,7 @@ def _mock_factory_exc(name, exc):
 
     def factory(config=None):
         return mock_strategy
+
     return factory
 
 
@@ -61,9 +67,12 @@ async def test_smart_simple_200_rendered():
 
 async def test_smart_simple_200_non_html():
     """simple returns 200 + non-HTML → success immediately (no JS check)."""
-    with patch("fetchquest.fetchers.make_simple", _mock_factory(
-        _make_result(strategy="simple", source=_NON_HTML, content_type="application/json")
-    )):
+    with patch(
+        "fetchquest.fetchers.make_simple",
+        _mock_factory(
+            _make_result(strategy="simple", source=_NON_HTML, content_type="application/json")
+        ),
+    ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)
     assert result.strategy == "simple"
@@ -72,8 +81,13 @@ async def test_smart_simple_200_non_html():
 async def test_smart_simple_403_ua_spoof_200():
     """simple returns 403, ua-spoof returns 200 → success via ua-spoof."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=403))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof"))),
+        patch(
+            "fetchquest.fetchers.make_simple",
+            _mock_factory(_make_result(strategy="simple", status=403)),
+        ),
+        patch(
+            "fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof"))
+        ),
     ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)
@@ -83,8 +97,14 @@ async def test_smart_simple_403_ua_spoof_200():
 async def test_smart_js_shell_falls_back_to_playwright():
     """200 + JS shell → falls back to playwright."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", source=_JS_SHELL))),
-        patch("fetchquest.fetchers.make_playwright", _mock_factory(_make_result(strategy="playwright"))),
+        patch(
+            "fetchquest.fetchers.make_simple",
+            _mock_factory(_make_result(strategy="simple", source=_JS_SHELL)),
+        ),
+        patch(
+            "fetchquest.fetchers.make_playwright",
+            _mock_factory(_make_result(strategy="playwright")),
+        ),
     ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)
@@ -94,8 +114,14 @@ async def test_smart_js_shell_falls_back_to_playwright():
 async def test_smart_both_non_200_fails():
     """Both simple and ua-spoof return non-200 → FetchError."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=403))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=403))),
+        patch(
+            "fetchquest.fetchers.make_simple",
+            _mock_factory(_make_result(strategy="simple", status=403)),
+        ),
+        patch(
+            "fetchquest.fetchers.make_ua_spoof",
+            _mock_factory(_make_result(strategy="ua_spoof", status=403)),
+        ),
     ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchError)
@@ -104,11 +130,19 @@ async def test_smart_both_non_200_fails():
 async def test_smart_cache_fallback_on_404():
     """smart-cache: both return 404 → wayback succeeds."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=404))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=404))),
+        patch(
+            "fetchquest.fetchers.make_simple",
+            _mock_factory(_make_result(strategy="simple", status=404)),
+        ),
+        patch(
+            "fetchquest.fetchers.make_ua_spoof",
+            _mock_factory(_make_result(strategy="ua_spoof", status=404)),
+        ),
         patch("fetchquest.fetchers.make_cache", _mock_factory(_make_result(strategy="cache"))),
     ):
-        result = await fetch("https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True)
+        result = await fetch(
+            "https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True
+        )
     assert isinstance(result, FetchResult)
     assert result.strategy == "cache"
 
@@ -116,18 +150,30 @@ async def test_smart_cache_fallback_on_404():
 async def test_smart_cache_no_fallback_on_403():
     """smart-cache: both return 403 → wayback NOT tried (not a gone resource)."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory(_make_result(strategy="simple", status=403))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof", status=403))),
+        patch(
+            "fetchquest.fetchers.make_simple",
+            _mock_factory(_make_result(strategy="simple", status=403)),
+        ),
+        patch(
+            "fetchquest.fetchers.make_ua_spoof",
+            _mock_factory(_make_result(strategy="ua_spoof", status=403)),
+        ),
     ):
-        result = await fetch("https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True)
+        result = await fetch(
+            "https://example.com", strategy="smart-cache", config=_CONFIG, no_log=True
+        )
     assert isinstance(result, FetchError)
 
 
 async def test_smart_simple_exc_ua_spoof_200():
     """simple raises exception, ua-spoof returns 200 → success."""
     with (
-        patch("fetchquest.fetchers.make_simple", _mock_factory_exc("simple", ConnectionError("boom"))),
-        patch("fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof"))),
+        patch(
+            "fetchquest.fetchers.make_simple", _mock_factory_exc("simple", ConnectionError("boom"))
+        ),
+        patch(
+            "fetchquest.fetchers.make_ua_spoof", _mock_factory(_make_result(strategy="ua_spoof"))
+        ),
     ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)
@@ -136,8 +182,13 @@ async def test_smart_simple_exc_ua_spoof_200():
 
 async def test_individual_strategy():
     """Individual strategy (non-smart) runs just that one strategy."""
-    with patch.dict("fetchquest.fetchers._STRATEGY_MAP", {"ua-spoof": _mock_factory(_make_result(strategy="ua_spoof"))}):
-        result = await fetch("https://example.com", strategy="ua-spoof", config=_CONFIG, no_log=True)
+    with patch.dict(
+        "fetchquest.fetchers._STRATEGY_MAP",
+        {"ua-spoof": _mock_factory(_make_result(strategy="ua_spoof"))},
+    ):
+        result = await fetch(
+            "https://example.com", strategy="ua-spoof", config=_CONFIG, no_log=True
+        )
     assert isinstance(result, FetchResult)
     assert result.strategy == "ua_spoof"
 
@@ -182,6 +233,7 @@ async def test_result_ok_property():
 
 # --- JS-shell detection ---
 
+
 def test_looks_rendered_real_html():
     assert _looks_rendered("<html><body><p>" + "Some content. " * 10 + "</p></body></html>")
 
@@ -195,6 +247,7 @@ def test_looks_rendered_empty():
 
 
 # --- TLS error detection ---
+
 
 def test_is_tls_error_with_ssl_cert_error():
     inner = ssl.SSLCertVerificationError("cert verify failed")
@@ -227,6 +280,7 @@ def test_is_tls_error_false_for_connection_refused():
 
 # --- TLS fallback to Playwright ---
 
+
 async def test_smart_tls_error_falls_back_to_playwright():
     """Both httpx strategies fail with TLS error → falls back to playwright."""
     tls_exc = httpx.ConnectError("connect")
@@ -234,7 +288,10 @@ async def test_smart_tls_error_falls_back_to_playwright():
     with (
         patch("fetchquest.fetchers.make_simple", _mock_factory_exc("simple", tls_exc)),
         patch("fetchquest.fetchers.make_ua_spoof", _mock_factory_exc("ua_spoof", tls_exc)),
-        patch("fetchquest.fetchers.make_playwright", _mock_factory(_make_result(strategy="playwright"))),
+        patch(
+            "fetchquest.fetchers.make_playwright",
+            _mock_factory(_make_result(strategy="playwright")),
+        ),
     ):
         result = await fetch("https://example.com", strategy="smart", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchResult)

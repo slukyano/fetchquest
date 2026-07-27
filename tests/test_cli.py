@@ -53,10 +53,7 @@ def test_unmet_selector_exits_nonzero_and_names_selector():
         errors=[
             (
                 "playwright",
-                RuntimeError(
-                    f"Playwright hard wait timed out after 1s: "
-                    f"selector {selector!r}"
-                ),
+                RuntimeError(f"Playwright hard wait timed out after 1s: selector {selector!r}"),
             )
         ],
     )
@@ -92,3 +89,10 @@ def test_help_documents_hard_and_soft_waits():
     assert "--render-timeout" in result.output
     assert "soft timeout" in result.output.lower()
     assert "still succeeds" in result.output
+
+
+def test_version_option_reports_package_version():
+    result = CliRunner().invoke(main, ["--version"])
+
+    assert result.exit_code == 0
+    assert result.output == "fetchquest, version 0.1.0\n"

@@ -10,25 +10,17 @@ corresponding entry should be updated or removed.
 HARD_URLS: list[tuple[str, str]] = [
     # UA-spoof wins — blocks plain httpx, passes with browser-like headers
     (
-        "https://www.reuters.com/technology/",
-        "reuters",
-    ),
-    (
         "https://scholar.google.com/scholar?q=large+language+models",
         "scholar",
-    ),
-    (
-        "https://www.zillow.com/homes/for_sale/",
-        "zillow",
     ),
 ]
 
 # URLs that return 200 OK but are JS shells — need Playwright to render
 JS_SHELL_URLS: list[tuple[str, str]] = [
-    # React SPA — returns shell HTML with only JS bundle refs, no content
+    # Workday SPA — returns shell HTML with only JS bundle refs, no content
     (
-        "https://web.whatsapp.com/",
-        "whatsapp",
+        "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite",
+        "nvidia",
     ),
 ]
 

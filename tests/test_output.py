@@ -8,7 +8,9 @@ from fetchquest.output import extension_from_result, infer_name, save_result, ur
 from fetchquest.result import FetchResult
 
 
-def _result(url: str = "https://example.com", headers: dict | None = None, source: str | None = None) -> FetchResult:
+def _result(
+    url: str = "https://example.com", headers: dict | None = None, source: str | None = None
+) -> FetchResult:
     return FetchResult(
         url=url,
         status_code=200,
@@ -19,6 +21,7 @@ def _result(url: str = "https://example.com", headers: dict | None = None, sourc
 
 
 # --- url_hash ---
+
 
 def test_url_hash_deterministic():
     assert url_hash("https://example.com") == url_hash("https://example.com")
@@ -33,6 +36,7 @@ def test_url_hash_length():
 
 
 # --- extension_from_result ---
+
 
 def test_extension_html_content_type():
     r = _result(headers={"content-type": "text/html; charset=utf-8"})
@@ -66,6 +70,7 @@ def test_extension_content_type_wins_over_url():
 
 # --- infer_name ---
 
+
 def test_infer_name_from_url_path():
     r = _result(url="https://example.com/pricing")
     assert infer_name(r) == "pricing"
@@ -87,6 +92,7 @@ def test_infer_name_from_content_disposition():
 
 
 # --- save_result ---
+
 
 def test_save_result_creates_file(tmp_path):
     r = _result(headers={"content-type": "text/html"})
@@ -188,7 +194,9 @@ def test_save_result_text_trim_passes_through_json(tmp_path):
 
 def test_save_result_all_three_formats(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text", "text-trim"))
+    paths = save_result(
+        r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text", "text-trim")
+    )
     assert len(paths) == 3
     assert paths[0].parent == tmp_path / "raw"
     assert paths[1].parent == tmp_path / "text"
@@ -197,6 +205,8 @@ def test_save_result_all_three_formats(tmp_path):
 
 def test_save_result_no_groups(tmp_path):
     r = _result(headers={"content-type": "text/html"})
-    paths = save_result(r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text"), no_groups=True)
+    paths = save_result(
+        r, output_dir=str(tmp_path), file_prefix="pg", formats=("raw", "text"), no_groups=True
+    )
     assert len(paths) == 2
     assert all(p.parent == tmp_path for p in paths)

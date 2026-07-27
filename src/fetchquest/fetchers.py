@@ -8,17 +8,17 @@ import re
 import ssl
 
 from fetchquest.fetchlog import get_strategy_params, log_attempt, timed
-from fetchquest.result import FetchResult, FetchError
+from fetchquest.result import FetchError, FetchResult
 from fetchquest.strategies import (
-    Strategy,
-    FetchConfig,
+    _FETCH_DEADLINE,
     DEFAULT_CONFIG,
+    FetchConfig,
+    Strategy,
+    _with_retry,
+    make_cache,
+    make_playwright,
     make_simple,
     make_ua_spoof,
-    make_playwright,
-    make_cache,
-    _with_retry,
-    _FETCH_DEADLINE,
 )
 
 log = logging.getLogger("fetchquest")
@@ -34,6 +34,7 @@ def _is_tls_error(exc: Exception) -> bool:
             return True
         cur = cur.__cause__ or cur.__context__
     return False
+
 
 _GONE_STATUSES = frozenset({404, 410})
 
@@ -70,18 +71,25 @@ async def _try_strategy(
         try:
             result = await _with_retry(strategy, url, config)
             log_attempt(
-                url=url, strategy=name, params=params,
+                url=url,
+                strategy=name,
+                params=params,
                 outcome="success" if result.status_code == 200 else "non_200",
-                status_code=result.status_code, duration_ms=t.ms,
+                status_code=result.status_code,
+                duration_ms=t.ms,
                 enabled=not no_log,
             )
             return result
         except Exception as exc:
             log.warning("[%s] failed: %s", name, exc)
             log_attempt(
-                url=url, strategy=name, params=params,
-                outcome="error", error=f"{type(exc).__name__}: {exc}",
-                duration_ms=t.ms, enabled=not no_log,
+                url=url,
+                strategy=name,
+                params=params,
+                outcome="error",
+                error=f"{type(exc).__name__}: {exc}",
+                duration_ms=t.ms,
+                enabled=not no_log,
             )
             return exc
 
@@ -136,9 +144,8 @@ async def _smart_chain(
         # signals — not for 403, 5xx, or other transient failures.
         if with_cache:
             got_gone = any(
-                isinstance(err, RuntimeError) and any(
-                    f"HTTP {code}" in str(err) for code in _GONE_STATUSES
-                )
+                isinstance(err, RuntimeError)
+                and any(f"HTTP {code}" in str(err) for code in _GONE_STATUSES)
                 for _, err in errors
             )
             if got_gone:
@@ -164,8 +171,12 @@ async def _smart_chain(
     log.info("[smart] JS shell detected, falling back to playwright")
     if not no_log:
         log_attempt(
-            url=url, strategy=winning.strategy, params={},
-            outcome="unrendered_js", status_code=200, duration_ms=0,
+            url=url,
+            strategy=winning.strategy,
+            params={},
+            outcome="unrendered_js",
+            status_code=200,
+            duration_ms=0,
         )
     pw = make_playwright(config)
     result = await _try_strategy(pw, url, config, no_log=no_log)
@@ -211,9 +222,7 @@ async def fetch(
             if factory is None:
                 return FetchError(
                     url=url,
-                    errors=[
-                        ("fetch", ValueError(f"unknown strategy: {strategy}"))
-                    ],
+                    errors=[("fetch", ValueError(f"unknown strategy: {strategy}"))],
                 )
 
             strat = factory(config)
@@ -227,10 +236,7 @@ async def fetch(
             errors=[
                 (
                     "fetch",
-                    TimeoutError(
-                        f"overall per-URL timeout exceeded after "
-                        f"{config.timeout:g}s"
-                    ),
+                    TimeoutError(f"overall per-URL timeout exceeded after {config.timeout:g}s"),
                 )
             ],
         )

@@ -33,6 +33,7 @@ def _make_ssl_context() -> truststore.SSLContext:
     ctx.load_verify_locations(cafile=certifi.where())
     return ctx
 
+
 Strategy = Callable[[str], Awaitable[FetchResult]]
 
 # Common browser user-agent for spoofing
@@ -64,13 +65,15 @@ _RETRYABLE_STATUSES = frozenset({429, 503})
 _RENDER_QUIET_MS = 1000
 _RENDER_POLL_INTERVAL = 0.1
 _DEADLINE_MARGIN = 0.25
-_RENDER_RESOURCE_TYPES = frozenset({
-    "document",
-    "fetch",
-    "script",
-    "stylesheet",
-    "xhr",
-})
+_RENDER_RESOURCE_TYPES = frozenset(
+    {
+        "document",
+        "fetch",
+        "script",
+        "stylesheet",
+        "xhr",
+    }
+)
 _TRACKER_HOST_SUFFIXES = (
     "ad.doubleclick.net",
     "analytics.google.com",
@@ -145,6 +148,7 @@ _RENDER_STATE_SCRIPT = """
 @dataclass(frozen=True)
 class FetchConfig:
     """Configuration for fetch strategies."""
+
     timeout: float = 30.0
     max_redirects: int = 10
     retries: int = 2
@@ -160,9 +164,11 @@ DEFAULT_CONFIG = FetchConfig()
 
 def _with_params(**params):
     """Attach log-relevant parameters to a strategy function."""
+
     def decorator(fn):
         fn._fetchquest_params = params
         return fn
+
     return decorator
 
 
@@ -172,8 +178,7 @@ def _is_render_relevant_request(request) -> bool:
         return False
     hostname = (urlsplit(request.url).hostname or "").lower()
     if any(
-        hostname == suffix or hostname.endswith(f".{suffix}")
-        for suffix in _TRACKER_HOST_SUFFIXES
+        hostname == suffix or hostname.endswith(f".{suffix}") for suffix in _TRACKER_HOST_SUFFIXES
     ):
         return False
     request_url = request.url.lower()
@@ -189,11 +194,13 @@ def _compute_delay(resp: httpx.Response | None, attempt: int, backoff: float) ->
                 return min(float(retry_after), _RETRY_AFTER_CAP)
             except ValueError:
                 pass
-    return min(backoff * (2 ** attempt), _RETRY_AFTER_CAP)
+    return min(backoff * (2**attempt), _RETRY_AFTER_CAP)
 
 
 async def _with_retry(
-    strategy: Strategy, url: str, config: FetchConfig,
+    strategy: Strategy,
+    url: str,
+    config: FetchConfig,
 ) -> FetchResult:
     """Run a strategy with retry on transient errors."""
     last_exc: Exception | None = None
@@ -209,7 +216,7 @@ async def _with_retry(
         except (httpx.TimeoutException, httpx.ConnectError) as exc:
             last_exc = exc
             if attempt < config.retries:
-                delay = config.backoff * (2 ** attempt)
+                delay = config.backoff * (2**attempt)
                 log.debug("retrying after %.1fs (%s)", delay, exc)
                 await asyncio.sleep(delay)
                 continue
@@ -219,8 +226,10 @@ async def _with_retry(
 
 # --- Strategy factories ---
 
+
 def make_simple(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
     """Create a plain httpx GET strategy."""
+
     @_with_params()
     async def simple_request(url: str) -> FetchResult:
         log.info("[simple] fetching %s", url)
@@ -239,11 +248,13 @@ def make_simple(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 strategy="simple",
                 headers=dict(resp.headers),
             )
+
     return simple_request
 
 
 def make_ua_spoof(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
     """Create an httpx GET strategy with browser-like headers."""
+
     @_with_params(user_agent=_BROWSER_UA)
     async def ua_spoof_request(url: str) -> FetchResult:
         log.info("[ua_spoof] fetching %s", url)
@@ -263,11 +274,13 @@ def make_ua_spoof(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 strategy="ua_spoof",
                 headers=dict(resp.headers),
             )
+
     return ua_spoof_request
 
 
 def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
     """Create a headless Chromium strategy with browser UA."""
+
     @_with_params(
         browser="chromium",
         headless=True,
@@ -291,8 +304,7 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
             remaining = deadline - loop.time() - _DEADLINE_MARGIN
             if remaining <= 0:
                 raise RuntimeError(
-                    f"Playwright hard wait timed out after "
-                    f"{config.timeout:g}s: {condition}"
+                    f"Playwright hard wait timed out after {config.timeout:g}s: {condition}"
                 )
             return remaining
 
@@ -338,8 +350,7 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 )
             except PlaywrightTimeoutError as exc:
                 raise RuntimeError(
-                    f"Playwright hard wait timed out after "
-                    f"{config.timeout:g}s: {label}"
+                    f"Playwright hard wait timed out after {config.timeout:g}s: {label}"
                 ) from exc
 
         async def wait_for_selector(page, selector: str) -> None:
@@ -352,8 +363,7 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 )
             except PlaywrightTimeoutError as exc:
                 raise RuntimeError(
-                    f"Playwright hard wait timed out after "
-                    f"{config.timeout:g}s: {label}"
+                    f"Playwright hard wait timed out after {config.timeout:g}s: {label}"
                 ) from exc
 
         async def wait_for_render_settle(page) -> None:
@@ -380,8 +390,7 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                     and last_state["busyElement"] is None
                 ):
                     log.info(
-                        "[playwright] render settled "
-                        "(network quiet %.0fms, DOM quiet %.0fms)",
+                        "[playwright] render settled (network quiet %.0fms, DOM quiet %.0fms)",
                         network_quiet_ms,
                         last_state["domQuietMs"],
                     )
@@ -449,14 +458,9 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 if config.wait_for_network_idle:
                     hard_waits.append(wait_for_load_state(page, "networkidle"))
                 if config.wait_for_selector is not None:
-                    hard_waits.append(
-                        wait_for_selector(page, config.wait_for_selector)
-                    )
+                    hard_waits.append(wait_for_selector(page, config.wait_for_selector))
                 if hard_waits:
-                    hard_tasks = [
-                        asyncio.create_task(wait)
-                        for wait in hard_waits
-                    ]
+                    hard_tasks = [asyncio.create_task(wait) for wait in hard_waits]
                     try:
                         await asyncio.gather(*hard_tasks)
                     finally:
@@ -479,6 +483,7 @@ def make_playwright(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 )
             finally:
                 await browser.close()
+
     return playwright_request
 
 
@@ -524,6 +529,7 @@ def make_cache(config: FetchConfig = DEFAULT_CONFIG) -> Strategy:
                 strategy="cache",
                 headers=dict(resp.headers),
             )
+
     return cache_request
 
 

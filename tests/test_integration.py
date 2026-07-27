@@ -47,9 +47,7 @@ async def test_js_shell_detected_and_playwright_used(url: str, expected_substr: 
     result = await fetch(url)
     assert isinstance(result, FetchResult), f"all strategies failed: {result.summary()}"
     assert result.strategy == "playwright", f"expected playwright, got {result.strategy}"
-    assert expected_substr.lower() in result.source.lower(), (
-        f"expected '{expected_substr}' in body"
-    )
+    assert expected_substr.lower() in result.source.lower(), f"expected '{expected_substr}' in body"
 
 
 @pytest.mark.parametrize("url,expected_substr", TLS_URLS, ids=[u for u, _ in TLS_URLS])

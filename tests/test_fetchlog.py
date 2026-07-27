@@ -94,10 +94,12 @@ def test_log_rotation(tmp_path, monkeypatch):
 
 def test_get_strategy_params_annotated():
     async def my_strategy(url: str): ...
+
     my_strategy._fetchquest_params = {"user_agent": "test-ua"}
     assert get_strategy_params(my_strategy) == {"user_agent": "test-ua"}
 
 
 def test_get_strategy_params_unannotated():
     async def my_strategy(url: str): ...
+
     assert get_strategy_params(my_strategy) == {}

@@ -3,10 +3,29 @@ name = "fetchquest"
 version = "0.1.0"
 description = "The web fetcher that always finds a way"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Stanislav Lukyanov", email = "stan@slukyano.dev" }
 ]
 requires-python = ">=3.14"
+keywords = [
+    "browser",
+    "fetch",
+    "http",
+    "playwright",
+    "web-scraping",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Utilities",
+]
 dependencies = [
     "httpx>=0.28",
     "click>=8.1",
@@ -15,6 +34,12 @@ dependencies = [
     "trafilatura>=2.0",
     "truststore>=0.10.4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/slukyano/fetchquest"
+Repository = "https://github.com/slukyano/fetchquest"
+Issues = "https://github.com/slukyano/fetchquest/issues"
+Changelog = "https://github.com/slukyano/fetchquest/blob/main/CHANGELOG.md"
 
 [project.scripts]
 fetchquest = "fetchquest.cli:main"
@@ -31,6 +56,14 @@ asyncio_mode = "auto"
 markers = ["network: integration tests that hit the real internet (deselected by default)"]
 addopts = "-m 'not network'"
 
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = [".scratchpad"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
 [build-system]
-requires = ["uv_build>=0.10.12,<0.11.0"]
+requires = ["uv_build>=0.11.32,<0.12"]
 build-backend = "uv_build"

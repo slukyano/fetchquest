@@ -6,17 +6,22 @@ import asyncio
 import logging
 import sys
 from datetime import datetime, timezone
+
 import click
 
 from fetchquest.fetchers import fetch
-from fetchquest.output import save_result, VALID_FORMATS
+from fetchquest.output import VALID_FORMATS, save_result
 from fetchquest.report import FetchRecord, write_report
 from fetchquest.result import FetchError
 from fetchquest.strategies import FetchConfig
 
 _STRATEGIES = [
-    "smart", "smart-cache", "simple", "ua-spoof",
-    "playwright", "cache",
+    "smart",
+    "smart-cache",
+    "simple",
+    "ua-spoof",
+    "playwright",
+    "cache",
 ]
 
 
@@ -146,27 +151,31 @@ async def _async_main(
 
 
 @click.command()
+@click.version_option(package_name="fetchquest", prog_name="fetchquest")
 @click.argument("url", required=False)
-@click.option("--input", "input_file", type=click.Path(), default=None,
-              help="Read URLs from file (- for stdin); per-line: <url> [prefix].")
-@click.option("--strategy", type=click.Choice(_STRATEGIES), default="smart",
-              help="Fetch strategy.")
-@click.option("--formats", default="text",
-              help="Comma-separated formats: raw, text, text-trim.")
-@click.option("--output", "output_dir", type=click.Path(), default=None,
-              help="Output directory.")
-@click.option("--file-prefix", default=None,
-              help="Prefix for auto-named file (single URL only).")
-@click.option("--no-groups", is_flag=True,
-              help="Place all files in output dir instead of per-format subdirs.")
-@click.option("--no-report", is_flag=True,
-              help="Skip writing report.md.")
-@click.option("--no-log", is_flag=True,
-              help="Disable fetch logging.")
-@click.option("--plain-http", type=click.Choice(["upgrade", "allow", "deny"]),
-              default="upgrade", help="How to handle http:// URLs.")
-@click.option("--max-redirects", type=int, default=10,
-              help="Maximum redirects to follow.")
+@click.option(
+    "--input",
+    "input_file",
+    type=click.Path(),
+    default=None,
+    help="Read URLs from file (- for stdin); per-line: <url> [prefix].",
+)
+@click.option("--strategy", type=click.Choice(_STRATEGIES), default="smart", help="Fetch strategy.")
+@click.option("--formats", default="text", help="Comma-separated formats: raw, text, text-trim.")
+@click.option("--output", "output_dir", type=click.Path(), default=None, help="Output directory.")
+@click.option("--file-prefix", default=None, help="Prefix for auto-named file (single URL only).")
+@click.option(
+    "--no-groups", is_flag=True, help="Place all files in output dir instead of per-format subdirs."
+)
+@click.option("--no-report", is_flag=True, help="Skip writing report.md.")
+@click.option("--no-log", is_flag=True, help="Disable fetch logging.")
+@click.option(
+    "--plain-http",
+    type=click.Choice(["upgrade", "allow", "deny"]),
+    default="upgrade",
+    help="How to handle http:// URLs.",
+)
+@click.option("--max-redirects", type=int, default=10, help="Maximum redirects to follow.")
 @click.option(
     "--timeout",
     type=click.FloatRange(min=0, min_open=True),
@@ -216,12 +225,11 @@ async def _async_main(
         "expiry captures best effort and still succeeds. 0 disables."
     ),
 )
-@click.option("--retries", type=int, default=2,
-              help="Max retries per strategy on transient errors.")
-@click.option("--backoff", type=float, default=1.0,
-              help="Initial backoff delay in seconds.")
-@click.option("-v", "--verbose", is_flag=True,
-              help="Log strategy decisions to stderr.")
+@click.option(
+    "--retries", type=int, default=2, help="Max retries per strategy on transient errors."
+)
+@click.option("--backoff", type=float, default=1.0, help="Initial backoff delay in seconds.")
+@click.option("-v", "--verbose", is_flag=True, help="Log strategy decisions to stderr.")
 def main(
     url: str | None,
     input_file: str | None,
@@ -305,7 +313,9 @@ def main(
         if not output_dir:
             raise click.UsageError("--file-prefix requires --output.")
         if input_file:
-            raise click.UsageError("--file-prefix cannot be used with --input. Use per-line prefixes instead.")
+            raise click.UsageError(
+                "--file-prefix cannot be used with --input. Use per-line prefixes instead."
+            )
 
     # Build URL list
     if input_file:
@@ -339,15 +349,17 @@ def main(
     )
 
     # Run
-    exit_code = asyncio.run(_async_main(
-        urls,
-        strategy=strategy,
-        formats=parsed_formats,
-        output_dir=output_dir,
-        no_groups=no_groups,
-        no_report=no_report,
-        no_log=no_log,
-        config=config,
-        verbose=verbose,
-    ))
+    exit_code = asyncio.run(
+        _async_main(
+            urls,
+            strategy=strategy,
+            formats=parsed_formats,
+            output_dir=output_dir,
+            no_groups=no_groups,
+            no_report=no_report,
+            no_log=no_log,
+            config=config,
+            verbose=verbose,
+        )
+    )
     sys.exit(exit_code)

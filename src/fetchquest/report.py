@@ -10,6 +10,7 @@ from pathlib import Path
 @dataclass
 class FetchRecord:
     """One row in the report table."""
+
     url: str
     strategy: str | None = None  # None means FAILED
     files: list[str] = field(default_factory=list)

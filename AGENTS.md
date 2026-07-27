@@ -12,6 +12,8 @@ Internet Archive Wayback Machine for resources that return 404 or 410.
 uv sync --all-groups
 uv run pytest -v
 uv run ruff check .
+uv run ruff format --check .
+uv build --no-sources
 uv run fetchquest <URL>
 ```
 
@@ -24,6 +26,8 @@ uv run fetchquest <URL>
 - `src/fetchquest/cli.py`, `output.py`, `report.py`, and `fetchlog.py` implement
   the command-line and output surfaces.
 - `docs/cli-spec.md` is the product-level CLI specification.
+- `CHANGELOG.md` tracks user-visible changes; `CONTRIBUTING.md` defines the
+  contributor workflow and validation gates.
 - `.claude-plugin/` and `skills/fetch/` expose FetchQuest as a Claude Code
   plugin.
 
@@ -40,11 +44,14 @@ uv run fetchquest <URL>
 Always test changes end to end:
 
 1. Run `uv run pytest -v`.
-2. Exercise the CLI with `uv run fetchquest <URL>` and the affected options.
-3. Read fetched content and check expected headings, keywords, and structure,
+2. Run `uv run ruff check .` and `uv run ruff format --check .`.
+3. Exercise the CLI with `uv run fetchquest <URL>` and the affected options.
+4. Read fetched content and check expected headings, keywords, and structure,
    rather than validating only byte lengths.
-4. When changing strategies or the smart chain, compare results across
+5. When changing strategies or the smart chain, compare results across
    strategies and confirm the chain selects the best result.
+6. When changing packaging or project metadata, run `uv build --no-sources`
+   and the package smoke test described in `CONTRIBUTING.md`.
 
 ## Stack
 

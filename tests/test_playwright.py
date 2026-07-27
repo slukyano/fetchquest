@@ -89,9 +89,7 @@ async def _dynamic_page_server() -> AsyncIterator[str]:
             writer.write(
                 b"HTTP/1.1 " + status + b"\r\n"
                 b"Content-Type: " + content_type + b"\r\n"
-                b"Connection: close\r\n"
-                + f"Content-Length: {len(body)}\r\n\r\n".encode()
-                + body
+                b"Connection: close\r\n" + f"Content-Length: {len(body)}\r\n\r\n".encode() + body
             )
             await writer.drain()
         finally:
@@ -149,9 +147,7 @@ async def test_soft_render_timeout_captures_best_effort(
     caplog: pytest.LogCaptureFixture,
 ):
     async with _dynamic_page_server() as url:
-        strategy = make_playwright(
-            FetchConfig(timeout=5, render_timeout=0.1)
-        )
+        strategy = make_playwright(FetchConfig(timeout=5, render_timeout=0.1))
         with caplog.at_level(logging.DEBUG, logger="fetchquest"):
             result = await strategy(url)
 

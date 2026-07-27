@@ -22,10 +22,20 @@ uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest <url> [option
 | `--wait-networkidle` | Playwright hard wait for unfiltered network idle |
 | `--wait-selector` | Playwright hard wait for a visible CSS selector |
 | `--render-timeout` | Best-effort automatic render-settling budget; `0` disables |
+| `--timeout` | Hard per-URL deadline across strategies, waits, and capture |
+| `--max-redirects` | Maximum redirects to follow |
+| `--retries` | Max retries per strategy on transient errors |
+| `--backoff` | Initial exponential-backoff delay |
 | `--no-groups` | All files in output dir (no subdirs) |
 | `--no-report` | Skip report.md |
+| `--no-log` | Disable fetch logging for this invocation |
 | `--plain-http` | `upgrade` (default), `allow`, `deny` |
 | `-v` | Show strategy decisions (stderr) |
+| `--version` | Show the installed FetchQuest version |
+
+Run `fetchquest --help` for the authoritative option defaults and Playwright
+readiness semantics. The complete product specification is in
+[`docs/cli-spec.md`](../../docs/cli-spec.md).
 
 ## Single fetch
 

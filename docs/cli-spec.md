@@ -99,6 +99,7 @@ Three output formats are available: `raw`, `text`, and `text-trim`.
 | `--backoff` | `1.0` | Initial backoff delay in seconds (doubles each retry) |
 | `--no-log` | off | Disable fetch logging for this invocation |
 | `-v`, `--verbose` | off | Log strategy decisions to stderr |
+| `--version` | — | Print the installed FetchQuest version and exit |
 
 ## Output behavior
 

@@ -73,9 +73,7 @@ class FetchResult:
         if self.is_html:
             return _make_converter().handle(self.source).strip()
         if self.is_binary:
-            raise ValueError(
-                f"cannot convert `{self.content_type}` to text"
-            )
+            raise ValueError(f"cannot convert `{self.content_type}` to text")
         return self.source
 
     def to_text_trim(self) -> str:
@@ -94,9 +92,7 @@ class FetchResult:
             )
             return result.strip() if result else ""
         if self.is_binary:
-            raise ValueError(
-                f"cannot convert `{self.content_type}` to text-trim"
-            )
+            raise ValueError(f"cannot convert `{self.content_type}` to text-trim")
         return self.source
 
     def to_markdown(self) -> str:

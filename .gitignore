@@ -2,6 +2,8 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.coverage
+htmlcov/
 *.py[oc]
 build/
 dist/
@@ -11,5 +13,12 @@ wheels/
 # Virtual environments
 .venv
 
+# Local secret references
+.env
+.env.*
+
 # Scratchpad
 /.scratchpad/
+
+# macOS
+.DS_Store
