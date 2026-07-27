@@ -167,10 +167,55 @@ async def _async_main(
               default="upgrade", help="How to handle http:// URLs.")
 @click.option("--max-redirects", type=int, default=10,
               help="Maximum redirects to follow.")
-@click.option("--timeout", type=float, default=30,
-              help="Request timeout in seconds (per strategy attempt).")
-@click.option("--wait-for-selector", default=None,
-              help="Playwright CSS selector that must appear before capture.")
+@click.option(
+    "--timeout",
+    type=click.FloatRange(min=0, min_open=True),
+    default=30,
+    show_default=True,
+    help=(
+        "Hard per-URL deadline in seconds. Covers all strategies, retries, "
+        "browser launch, required Playwright waits, render settling, and "
+        "capture. A hard timeout exits non-zero."
+    ),
+)
+@click.option(
+    "--wait-load",
+    is_flag=True,
+    help=(
+        "Playwright hard wait: after DOMContentLoaded, also require the "
+        "window load event. Uses the remaining --timeout and fails if unmet."
+    ),
+)
+@click.option(
+    "--wait-networkidle",
+    is_flag=True,
+    help=(
+        "Playwright hard wait: also require Playwright networkidle (all "
+        "browser network quiet for 500ms). Trackers or polling may prevent "
+        "it. Uses the remaining --timeout and fails if unmet."
+    ),
+)
+@click.option(
+    "--wait-selector",
+    default=None,
+    metavar="CSS",
+    help=(
+        "Playwright hard wait: require a visible matching CSS selector. "
+        "Uses the remaining --timeout and fails if unmet."
+    ),
+)
+@click.option(
+    "--render-timeout",
+    type=click.FloatRange(min=0),
+    default=3,
+    show_default=True,
+    help=(
+        "Soft Playwright render budget in seconds after all hard waits. "
+        "FetchQuest waits for relevant requests, DOM mutations, and visible "
+        "loading markers to settle. It is capped by the remaining --timeout; "
+        "expiry captures best effort and still succeeds. 0 disables."
+    ),
+)
 @click.option("--retries", type=int, default=2,
               help="Max retries per strategy on transient errors.")
 @click.option("--backoff", type=float, default=1.0,
@@ -190,12 +235,54 @@ def main(
     plain_http: str,
     max_redirects: int,
     timeout: float,
-    wait_for_selector: str | None,
+    wait_load: bool,
+    wait_networkidle: bool,
+    wait_selector: str | None,
+    render_timeout: float,
     retries: int,
     backoff: float,
     verbose: bool,
 ) -> None:
-    """Fetch URLs with automatic fallback strategies."""
+    """Fetch URLs with automatic fallback strategies.
+
+    \b
+    PLAYWRIGHT READINESS
+      Every Playwright fetch first hard-waits for DOMContentLoaded.
+      --wait-load, --wait-networkidle, and --wait-selector add independent
+      hard conditions. All enabled hard conditions must finish within the
+      single per-URL --timeout or the fetch fails with a non-zero exit.
+
+    \b
+      After hard waits finish, FetchQuest soft-waits up to --render-timeout
+      for render-relevant network activity and DOM mutations to remain quiet
+      and for visible loading markers to disappear. Known tracker traffic,
+      images, fonts, and media do not hold this wait open. A soft timeout
+      captures the best available HTML and still succeeds.
+
+    \b
+      The soft wait never extends the hard deadline. For example, with
+      --timeout 30 and --render-timeout 3, hard waits finishing at 29 seconds
+      leave at most 1 second for rendering.
+
+    \b
+    EXAMPLES
+
+    \b
+      Default automatic rendering:
+        fetchquest URL --strategy playwright
+
+    \b
+      Require load and specific dynamic content:
+        fetchquest URL --strategy playwright --wait-load --wait-selector '#results article'
+
+    \b
+      Require Playwright's unfiltered networkidle state:
+        fetchquest URL --strategy playwright --wait-networkidle
+
+    \b
+      Capture immediately after hard waits:
+        fetchquest URL --strategy playwright --render-timeout 0
+    """
     # Parse formats
     parsed_formats = _parse_formats(formats)
 
@@ -239,7 +326,10 @@ def main(
         max_redirects=max_redirects,
         retries=retries,
         backoff=backoff,
-        wait_for_selector=wait_for_selector,
+        render_timeout=render_timeout,
+        wait_for_load=wait_load,
+        wait_for_network_idle=wait_networkidle,
+        wait_for_selector=wait_selector,
     )
 
     # Logging

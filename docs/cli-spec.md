@@ -88,8 +88,11 @@ Three output formats are available: `raw`, `text`, and `text-trim`.
 | `--no-report` | off | Skip writing `report.md` to the output directory |
 | `--plain-http` | `upgrade` | Plain HTTP handling: `upgrade`, `allow`, or `deny` |
 | `--max-redirects` | `10` | Maximum redirects to follow (0 = disable) |
-| `--timeout` | `30` | Total request timeout in seconds (per strategy attempt) |
-| `--wait-for-selector CSS` | (none) | When Playwright runs, require this CSS selector before capturing rendered HTML |
+| `--timeout` | `30` | Hard per-URL deadline across strategies, waits, and capture |
+| `--wait-load` | off | Playwright hard wait for the window `load` event |
+| `--wait-networkidle` | off | Playwright hard wait for unfiltered network idle |
+| `--wait-selector CSS` | (none) | Playwright hard wait for a visible CSS selector |
+| `--render-timeout` | `3` | Best-effort automatic render-settling budget; `0` disables |
 | `--retries` | `2` | Max retry attempts per strategy on transient errors |
 | `--backoff` | `1.0` | Initial backoff delay in seconds (doubles each retry) |
 | `--no-log` | off | Disable fetch logging for this invocation |
@@ -174,13 +177,24 @@ Redirect chains are followed across all httpx-based strategies (simple, ua-spoof
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--timeout` | `30` | Request timeout in seconds (applies to each strategy attempt, not the entire chain) |
-| `--wait-for-selector CSS` | — | When Playwright runs, require this CSS selector before capturing the rendered HTML |
+| `--timeout` | `30` | Hard per-URL deadline across all strategies, retries, waits, and capture |
+| `--wait-load` | off | Additionally require Playwright's `load` state |
+| `--wait-networkidle` | off | Additionally require Playwright's unfiltered `networkidle` state |
+| `--wait-selector CSS` | — | Additionally require a visible CSS selector |
+| `--render-timeout` | `3` | Soft automatic render budget after hard waits; `0` disables |
 
-Playwright shares `--timeout` across navigation and `--wait-for-selector`. If
-the selector does not appear in the time left after navigation, the fetch fails
-and the error names the unmet selector. Without this option, Playwright retains
-its existing behavior and captures after `networkidle`.
+Every Playwright fetch hard-waits for `DOMContentLoaded`. The three optional
+wait flags are additive hard conditions, share the remaining `--timeout`, and
+fail the fetch if unmet. After they finish, FetchQuest uses up to
+`--render-timeout` to wait for relevant requests and DOM mutations to remain
+quiet and for visible loading markers to disappear. Known tracker traffic,
+images, fonts, and media do not hold the soft wait open. A soft timeout captures
+the best available HTML and still succeeds.
+
+The soft wait never extends the hard deadline. If hard waits finish after 29
+seconds with `--timeout 30 --render-timeout 3`, only one second remains for
+automatic settling. Run `fetchquest --help` for the authoritative readiness
+semantics and examples.
 
 With `-v`, Playwright also reports browser console errors, uncaught page
 exceptions, and failed browser requests.

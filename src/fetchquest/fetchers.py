@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import ssl
@@ -17,6 +18,7 @@ from fetchquest.strategies import (
     make_playwright,
     make_cache,
     _with_retry,
+    _FETCH_DEADLINE,
 )
 
 log = logging.getLogger("fetchquest")
@@ -185,17 +187,52 @@ async def fetch(
     For 'smart' and 'smart-cache', runs the smart chain with fallback logic.
     For individual strategies, runs that one strategy directly.
     """
-    if strategy == "smart":
-        return await _smart_chain(url, config=config, with_cache=False, no_log=no_log)
-    if strategy == "smart-cache":
-        return await _smart_chain(url, config=config, with_cache=True, no_log=no_log)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + config.timeout
+    deadline_token = _FETCH_DEADLINE.set(deadline)
+    try:
+        async with asyncio.timeout_at(deadline):
+            if strategy == "smart":
+                return await _smart_chain(
+                    url,
+                    config=config,
+                    with_cache=False,
+                    no_log=no_log,
+                )
+            if strategy == "smart-cache":
+                return await _smart_chain(
+                    url,
+                    config=config,
+                    with_cache=True,
+                    no_log=no_log,
+                )
 
-    factory = _STRATEGY_MAP.get(strategy)
-    if factory is None:
-        return FetchError(url=url, errors=[("fetch", ValueError(f"unknown strategy: {strategy}"))])
+            factory = _STRATEGY_MAP.get(strategy)
+            if factory is None:
+                return FetchError(
+                    url=url,
+                    errors=[
+                        ("fetch", ValueError(f"unknown strategy: {strategy}"))
+                    ],
+                )
 
-    strat = factory(config)
-    result = await _try_strategy(strat, url, config, no_log=no_log)
-    if isinstance(result, Exception):
-        return FetchError(url=url, errors=[(strategy, result)])
-    return result
+            strat = factory(config)
+            result = await _try_strategy(strat, url, config, no_log=no_log)
+            if isinstance(result, Exception):
+                return FetchError(url=url, errors=[(strategy, result)])
+            return result
+    except TimeoutError:
+        return FetchError(
+            url=url,
+            errors=[
+                (
+                    "fetch",
+                    TimeoutError(
+                        f"overall per-URL timeout exceeded after "
+                        f"{config.timeout:g}s"
+                    ),
+                )
+            ],
+        )
+    finally:
+        _FETCH_DEADLINE.reset(deadline_token)

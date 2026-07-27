@@ -18,7 +18,10 @@ uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest <url> [option
 | `--file-prefix` | Prefix for auto-named files (single URL) |
 | `--input FILE` | Read URLs from file (`-` for stdin); per-line: `<url> [prefix]` |
 | `--strategy` | `smart` (default), `smart-cache`, `simple`, `ua-spoof`, `playwright`, `cache` |
-| `--wait-for-selector` | With Playwright, wait for a CSS selector before capturing HTML |
+| `--wait-load` | Playwright hard wait for the window `load` event |
+| `--wait-networkidle` | Playwright hard wait for unfiltered network idle |
+| `--wait-selector` | Playwright hard wait for a visible CSS selector |
+| `--render-timeout` | Best-effort automatic render-settling budget; `0` disables |
 | `--no-groups` | All files in output dir (no subdirs) |
 | `--no-report` | Skip report.md |
 | `--plain-http` | `upgrade` (default), `allow`, `deny` |
@@ -33,7 +36,7 @@ Direct replacement for WebFetch. Use when you need to read or save one page — 
 uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com
 
 # Wait for JavaScript-rendered content
-uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --strategy playwright --wait-for-selector '#results tr'
+uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --strategy playwright --wait-selector '#results tr'
 
 # Save both formats
 uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --output data/ --formats raw,text --file-prefix example

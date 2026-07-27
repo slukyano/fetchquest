@@ -6,12 +6,17 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 import pytest
 
 from fetchquest.fetchers import fetch
 from fetchquest.result import FetchError
-from fetchquest.strategies import FetchConfig, make_playwright
+from fetchquest.strategies import (
+    FetchConfig,
+    _is_render_relevant_request,
+    make_playwright,
+)
 
 _DYNAMIC_PAGE = """\
 <!doctype html>
@@ -34,6 +39,25 @@ _DYNAMIC_PAGE = """\
   </body>
 </html>
 """
+
+
+def test_render_request_filter_keeps_app_apis_and_ignores_noise():
+    app_api = SimpleNamespace(
+        resource_type="xhr",
+        url="https://admin.localocker.com/location/64/",
+    )
+    tracker = SimpleNamespace(
+        resource_type="fetch",
+        url="https://www.google.com/ccm/collect?tid=123",
+    )
+    image = SimpleNamespace(
+        resource_type="image",
+        url="https://example.com/hero.jpg",
+    )
+
+    assert _is_render_relevant_request(app_api)
+    assert not _is_render_relevant_request(tracker)
+    assert not _is_render_relevant_request(image)
 
 
 @asynccontextmanager
@@ -80,13 +104,11 @@ async def _dynamic_page_server() -> AsyncIterator[str]:
         yield f"http://127.0.0.1:{port}/"
 
 
-async def test_wait_for_selector_captures_delayed_content(
+async def test_default_render_wait_captures_delayed_content(
     caplog: pytest.LogCaptureFixture,
 ):
     async with _dynamic_page_server() as url:
-        strategy = make_playwright(
-            FetchConfig(timeout=5, wait_for_selector="#units-table-body tr")
-        )
+        strategy = make_playwright(FetchConfig(timeout=5))
         with caplog.at_level(logging.DEBUG, logger="fetchquest"):
             result = await strategy(url)
 
@@ -96,14 +118,46 @@ async def test_wait_for_selector_captures_delayed_content(
     assert "uncaught page exception: page exploded" in caplog.text
     assert "request failed: GET" in caplog.text
     assert "/broken" in caplog.text
+    assert "render settled" in caplog.text
 
 
-async def test_without_selector_preserves_networkidle_capture_behavior():
+async def test_additive_hard_waits_all_succeed():
     async with _dynamic_page_server() as url:
-        strategy = make_playwright(FetchConfig(timeout=5))
+        strategy = make_playwright(
+            FetchConfig(
+                timeout=5,
+                render_timeout=0,
+                wait_for_load=True,
+                wait_for_network_idle=True,
+                wait_for_selector="#units-table-body tr",
+            )
+        )
+        result = await strategy(url)
+
+    assert "10 x 10" in result.source
+
+
+async def test_render_timeout_zero_captures_after_domcontentloaded():
+    async with _dynamic_page_server() as url:
+        strategy = make_playwright(FetchConfig(timeout=5, render_timeout=0))
         result = await strategy(url)
 
     assert '<tbody id="units-table-body"></tbody>' in result.source
+
+
+async def test_soft_render_timeout_captures_best_effort(
+    caplog: pytest.LogCaptureFixture,
+):
+    async with _dynamic_page_server() as url:
+        strategy = make_playwright(
+            FetchConfig(timeout=5, render_timeout=0.1)
+        )
+        with caplog.at_level(logging.DEBUG, logger="fetchquest"):
+            result = await strategy(url)
+
+    assert '<tbody id="units-table-body"></tbody>' in result.source
+    assert "render did not settle within 0.1s" in caplog.text
+    assert "capturing best effort" in caplog.text
 
 
 async def test_wait_for_selector_failure_names_unmet_selector():
@@ -121,5 +175,5 @@ async def test_wait_for_selector_failure_names_unmet_selector():
         )
 
     assert isinstance(result, FetchError)
-    assert "render condition not met" in result.summary()
+    assert "hard wait timed out" in result.summary()
     assert repr(selector) in result.summary()

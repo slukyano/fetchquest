@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ssl
 from unittest.mock import AsyncMock, patch
 
@@ -145,6 +146,29 @@ async def test_unknown_strategy():
     """Unknown strategy name → FetchError."""
     result = await fetch("https://example.com", strategy="nonexistent", config=_CONFIG, no_log=True)
     assert isinstance(result, FetchError)
+
+
+async def test_timeout_is_hard_per_url_deadline():
+    async def slow_request(url: str):
+        await asyncio.sleep(1)
+        return _make_result()
+
+    slow_request.__name__ = "slow_request"
+    slow_request._fetchquest_params = {}
+
+    def slow_factory(config=None):
+        return slow_request
+
+    with patch.dict("fetchquest.fetchers._STRATEGY_MAP", {"slow": slow_factory}):
+        result = await fetch(
+            "https://example.com",
+            strategy="slow",
+            config=FetchConfig(timeout=0.01, retries=0),
+            no_log=True,
+        )
+
+    assert isinstance(result, FetchError)
+    assert "overall per-URL timeout exceeded after 0.01s" in result.summary()
 
 
 async def test_result_ok_property():

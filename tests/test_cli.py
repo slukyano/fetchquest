@@ -10,7 +10,7 @@ from fetchquest.cli import main
 from fetchquest.result import FetchError, FetchResult
 
 
-def test_wait_for_selector_reaches_playwright_config():
+def test_playwright_wait_options_reach_config():
     fetch_result = FetchResult(
         url="https://example.com",
         status_code=200,
@@ -26,8 +26,12 @@ def test_wait_for_selector_reaches_playwright_config():
                 "https://example.com",
                 "--strategy",
                 "playwright",
-                "--wait-for-selector",
+                "--wait-load",
+                "--wait-networkidle",
+                "--wait-selector",
                 "#ready",
+                "--render-timeout",
+                "4",
                 "--formats",
                 "raw",
                 "--no-log",
@@ -36,7 +40,10 @@ def test_wait_for_selector_reaches_playwright_config():
 
     assert result.exit_code == 0
     config = fetch_mock.await_args.kwargs["config"]
+    assert config.wait_for_load
+    assert config.wait_for_network_idle
     assert config.wait_for_selector == "#ready"
+    assert config.render_timeout == 4
 
 
 def test_unmet_selector_exits_nonzero_and_names_selector():
@@ -47,7 +54,7 @@ def test_unmet_selector_exits_nonzero_and_names_selector():
             (
                 "playwright",
                 RuntimeError(
-                    f"Playwright render condition not met within 1s: "
+                    f"Playwright hard wait timed out after 1s: "
                     f"selector {selector!r}"
                 ),
             )
@@ -61,7 +68,7 @@ def test_unmet_selector_exits_nonzero_and_names_selector():
                 "https://example.com",
                 "--strategy",
                 "playwright",
-                "--wait-for-selector",
+                "--wait-selector",
                 selector,
                 "--timeout",
                 "1",
@@ -70,5 +77,18 @@ def test_unmet_selector_exits_nonzero_and_names_selector():
         )
 
     assert result.exit_code == 1
-    assert "render condition not met" in result.output
+    assert "hard wait timed out" in result.output
     assert repr(selector) in result.output
+
+
+def test_help_documents_hard_and_soft_waits():
+    result = CliRunner().invoke(main, ["--help"])
+
+    assert result.exit_code == 0
+    assert "Every Playwright fetch first hard-waits for DOMContentLoaded" in result.output
+    assert "--wait-load" in result.output
+    assert "--wait-networkidle" in result.output
+    assert "--wait-selector CSS" in result.output
+    assert "--render-timeout" in result.output
+    assert "soft timeout" in result.output.lower()
+    assert "still succeeds" in result.output
