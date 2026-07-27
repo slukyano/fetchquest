@@ -13,7 +13,7 @@ uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest <url> [option
 
 | Flag | Effect |
 |------|--------|
-| `--formats` | `text` (default), `raw`, or `raw,text` |
+| `--formats` | Comma-separated combination of `text` (default), `text-trim`, and `raw` |
 | `--output DIR` | Save to directory (per-format subdirs: `DIR/raw/`, `DIR/text/`) |
 | `--file-prefix` | Prefix for auto-named files (single URL) |
 | `--input FILE` | Read URLs from file (`-` for stdin); per-line: `<url> [prefix]` |
@@ -37,6 +37,9 @@ uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://examp
 
 # Wait for JavaScript-rendered content
 uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --strategy playwright --wait-selector '#results tr'
+
+# Extract only the main article content
+uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --formats text-trim
 
 # Save both formats
 uvx --from 'git+https://github.com/slukyano/fetchquest' fetchquest https://example.com --output data/ --formats raw,text --file-prefix example

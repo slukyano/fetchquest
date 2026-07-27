@@ -37,20 +37,22 @@ If `<file-prefix>` is omitted, the filename is inferred from the URL / response 
 | Strategy | Behavior |
 |----------|----------|
 | `smart` (default) | Smart chain without cache fallback (see below) |
-| `smart-cache` | Smart chain with Google cache as final fallback |
+| `smart-cache` | Smart chain with Wayback lookup for resources returning 404 or 410 |
 | `simple` | Plain httpx GET, default UA (`python-httpx/...`) |
 | `ua-spoof` | httpx GET with browser-like UA and headers |
 | `playwright` | Headless Chromium with browser UA |
-| `cache` | Google web cache only |
+| `cache` | Internet Archive Wayback Machine only |
 
 ### Smart chain logic
 
 The `smart` and `smart-cache` strategies follow this decision tree:
 
 1. Try `simple`. If not HTTP 200 → try `ua-spoof`.
-2. If `ua-spoof` also not 200:
-   - `smart`: fail with error.
-   - `smart-cache`: try `cache`. If cache fails, fail with error.
+2. If `ua-spoof` also does not return 200:
+   - If the HTTP strategies encountered a TLS failure, try `playwright`.
+   - With `smart-cache`, if either HTTP strategy returned 404 or 410, try the
+     Wayback `cache` strategy.
+   - Otherwise, or if the applicable fallback fails, fail with an error.
 3. If 200 was returned (by either `simple` or `ua-spoof`):
    - If response is **not HTML** (based on Content-Type) → succeed, return the result.
    - If response **is HTML** → convert with html2text and apply the size heuristic (visible text < 50 chars after stripping tags/scripts = likely JS shell).

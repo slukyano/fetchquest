@@ -2,7 +2,7 @@
 
 The web fetcher that always finds a way.
 
-Automatically tries multiple strategies until one succeeds: plain HTTP, browser-like headers, headless Chromium, and optionally Google's web cache. Detects JS-rendered pages and escalates to a real browser when needed.
+Automatically tries multiple strategies until one succeeds: plain HTTP, browser-like headers, and headless Chromium. An opt-in cache strategy can recover archived copies of resources that are gone from their original server. Detects JS-rendered pages and escalates to a real browser when needed.
 
 ## Prerequisites
 
@@ -46,7 +46,7 @@ Many websites block simple HTTP requests — returning 403s, CAPTCHAs, or empty 
 3. **Check for JS shells.** If the response is HTML but has no visible text (just `<div id="root">` and script tags), the page is a single-page app that needs JavaScript to render.
 4. **Fall back to headless Chromium.** Launches a real browser via Playwright, waits for the page to render, and returns the fully-loaded HTML.
 
-Google's web cache is available as an optional last resort (`--strategy smart-cache`).
+The Internet Archive Wayback Machine is available through `--strategy smart-cache`. It is consulted only when the original resource returns 404 or 410, not for blocked or transient requests.
 
 Each strategy retries on transient errors (429, 503, timeouts) with exponential backoff before giving up.
 
@@ -57,17 +57,18 @@ Each strategy retries on transient errors (429, 503, timeouts) with exponential 
 | Strategy | Behavior |
 |----------|----------|
 | `smart` (default) | Try simple → ua-spoof; detect JS shells and fall back to Playwright |
-| `smart-cache` | Same as smart, plus Google cache as last resort |
+| `smart-cache` | Same as smart, plus Wayback lookup for resources returning 404 or 410 |
 | `simple` | Plain httpx GET |
 | `ua-spoof` | httpx GET with browser-like headers |
 | `playwright` | Headless Chromium |
-| `cache` | Google web cache |
+| `cache` | Internet Archive Wayback Machine |
 
 ### Formats
 
 | Format | Behavior |
 |--------|----------|
 | `text` (default) | HTML → readable text via html2text; plain text/JSON → pass through; binary → error |
+| `text-trim` | Main content via trafilatura, without navigation, footers, ads, or other boilerplate |
 | `raw` | Original response body as-is |
 
 ### Options
@@ -75,7 +76,7 @@ Each strategy retries on transient errors (429, 503, timeouts) with exponential 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--strategy` | `smart` | Fetch strategy |
-| `--formats` | `text` | Comma-separated: `raw`, `text`, or `raw,text` |
+| `--formats` | `text` | Comma-separated combination of `raw`, `text`, and `text-trim` |
 | `--output DIR` | — | Save to directory (required for multi-URL or multi-format) |
 | `--file-prefix` | — | Prefix for auto-named file (single URL only) |
 | `--input FILE` | — | Read URLs from file (`-` for stdin); per-line: `<url> [prefix]` |
@@ -101,6 +102,9 @@ fetchquest https://example.com
 
 # Raw HTML to stdout
 fetchquest https://example.com --formats raw
+
+# Extract only the main article content
+fetchquest https://example.com --formats text-trim
 
 # Save to a specific file
 fetchquest https://example.com > page.md
